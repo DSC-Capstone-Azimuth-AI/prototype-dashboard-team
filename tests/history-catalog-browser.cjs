@@ -7,12 +7,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fixt
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   await page.goto((process.env.DASHBOARD_URL||'http://127.0.0.1:8000')+'/#historical');await page.waitForSelector('#history-unconfigured');
   const synthetic=await page.evaluate(()=>JSON.stringify([DC.D,DC.state,DC.D.events.map(e=>[e.id,DC.statusStore.get(e.id),DC.statusStore.note(e.id)])]));
-  async function upload(ds,valid=true){if(valid)await page.locator('#history-clear').click();const version=await page.evaluate(()=>DC.history.session.version);await page.locator('#history-file').setInputFiles(ds.map((d,i)=>({name:'synthetic-'+i+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(d))})));if(valid)await page.waitForFunction(v=>DC.history.session.version>v,version);else await page.waitForSelector('#history-error');}
+  async function upload(ds,valid=true){if(valid&&await page.locator('#history-clear').isEnabled())await page.locator('#history-clear').click();const version=await page.evaluate(()=>DC.history.session.version);await page.locator('#history-file').setInputFiles(ds.map((d,i)=>({name:'synthetic-'+i+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(d))})));if(valid)await page.waitForFunction(v=>DC.history.session.version>v,version);else await page.waitForSelector('#history-error');}
   const jan=fixture({start:'2026-01-01T08:00:00Z',bins:31*96,gaps:false}),mar=fixture({start:'2026-03-01T08:00:00Z',bins:31*96-4,gaps:false});
   await upload([jan,mar,fixture({meter:'E3020',start:'2026-01-01T08:00:00Z',bins:31*96,gaps:false}),fixture({phase:'B',start:'2026-01-01T08:00:00Z',bins:31*96,gaps:false})]);
   await page.waitForSelector('#history-chart svg');assert.equal(await page.locator('#history-product option').count(),3);
   assert.match(await page.locator('#history-month').textContent(),/2026-02 · no export loaded/);
   await page.selectOption('#history-month','2026-02');assert.match(await page.locator('[data-history-fact="Mean observed power"]').textContent(),/Unavailable/);
+  await page.locator('#history-chart svg').waitFor();
   assert.equal(await page.locator('#history-chart [data-history-gap]').count(),1);assert.equal(await page.locator('#history-chart [data-history-point]').count(),0);
   await page.locator('#history-from').fill('2026-01-31');await page.locator('#history-to').fill('2026-03-01');
   await page.selectOption('#history-product','E3020/Active_Power_A');assert.equal(await page.inputValue('#history-from'),'2026-01-31');assert.equal(await page.inputValue('#history-to'),'2026-03-01');

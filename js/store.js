@@ -101,7 +101,7 @@
     range: "custom", t0: Math.min(M.clean_prefix, ev.start), t1: Math.max(M.n, ev.end), detector: ev.detector,
   });
   DC.navigate = (section, id) => {
-    const hash = "#" + section + (id ? "/" + encodeURIComponent(id) : "");
+    const hash = DC.sectionHref ? DC.sectionHref(section, id) : "#" + section + (id ? "/" + encodeURIComponent(id) : "");
     if (location.hash === hash) DC.route(); else location.hash = hash;
   };
   DC.openEvent = (id) => { if (DC.eventById(id)) DC.navigate("investigate", id); };

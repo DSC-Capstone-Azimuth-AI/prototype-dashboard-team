@@ -57,7 +57,6 @@ const server = createServer(async (request, response) => {
 
     await page.goto(base + '/#/buildings');
     await page.locator('.tabs a[data-section="buildings"]').click();
-    await page.getByRole('button', { name: 'Real DERCONNECT', exact: true }).click();
     await page.waitForFunction(() => document.querySelectorAll('[data-real-meter]').length === 5 ||
       document.querySelector('#chronos-load-status')?.textContent.startsWith('Chronos-2 unavailable'));
     assert.equal(await page.locator('#chronos-load-status').count(), 0, await page.locator('#chronos-load-status').allTextContents());
@@ -68,11 +67,11 @@ const server = createServer(async (request, response) => {
     assert.equal(csvReads.length, 2);
     assert.notEqual(csvReads[1], '');
 
-    await page.locator('[data-real-meter="E2451"] .action-link').click();
+    await page.locator('[data-real-meter="E2451"] a').click();
     const chart = page.locator('#chronos-chart svg');
     await chart.waitFor();
     assert.equal(await chart.locator('path[fill="none"][stroke]').count(), 2);
-    assert.match(await page.locator('#chronos-event-count').textContent(), /^21 candidate events/);
+    assert.match(await page.locator('#chronos-event-count').textContent(), /^21 of 21 candidate events/);
     await page.locator('#chronos-event-list button').first().click();
     await page.locator('#real-event-chart svg').waitFor();
     assert.match(await page.locator('#real-event-detail').textContent(), /Deviation at Score Peak.*Raw prediction score.*Exported normalized event peak score/);

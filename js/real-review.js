@@ -29,8 +29,18 @@
       return parseRecord(window.localStorage.getItem(keyFor(scoped)), scoped)?.review.status ?? 'not_reviewed';
     } catch (_) { return null; }
   }
+  function progress(identity, events) {
+    let reviewed = 0, unavailable = 0;
+    for (const event of events) {
+      const status = savedStatus(identity, event);
+      if (status === 'reviewed') reviewed++;
+      if (status === null) unavailable++;
+    }
+    return { reviewed, unavailable, total: events.length };
+  }
   const statusLabel = value => statuses.find(([id]) => id === value)?.[1] ?? 'Unavailable';
   let listStatus = 'all';
+  const filterEvents = (events, statusFor) => listStatus === 'all' ? events : events.filter(event => statusFor(event) === listStatus);
   function tableView(identity, events, id, onChange) {
     // Read persisted reviews, never the editable per-event drafts or model records.
     const saved = new Map(events.map(event => [event.id, savedStatus(identity, event)]));
@@ -40,7 +50,7 @@
     const unavailable = [...saved.values()].some(value => value === null);
     return {
       statuses: saved,
-      events: listStatus === 'all' ? events : events.filter(event => saved.get(event.id) === listStatus),
+      events: filterEvents(events, event => saved.get(event.id)),
       control: el('label', { class: 'filter', for: id }, el('span', { text: 'Status' }), select),
       note: el('p', { class: 'muted', text: 'Review statuses are saved in this browser only. Edit status in the event’s Building Manager / Operator Review section and save the review.' +
         (unavailable ? ' Some saved statuses could not be read; they are shown as Unavailable and excluded from specific status filters.' : '') }),
@@ -133,5 +143,5 @@
       el('p', { class: 'muted', text: 'Saved reviews stay in this browser’s localStorage for this site only; they are not shared multi-user records. Unsaved drafts stay with their event during dashboard navigation. Save before reloading or closing. This tab requests a browser warning while drafts are unsaved. A run fingerprint of the three loaded CSV files separates re-exported or changed data from earlier reviews.' }));
     refreshFeedback(); return section;
   }
-  DC.realReview = { open, update, save, dirty, hasUnsaved, render, keyFor, identityFor, savedStatus, statusLabel, tableView };
+  DC.realReview = { open, update, save, dirty, hasUnsaved, render, keyFor, identityFor, savedStatus, statusLabel, filterEvents, tableView, progress };
 })();

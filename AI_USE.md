@@ -7260,3 +7260,1092 @@ AI contribution: looked up the UC San Diego 2025–26 academic calendar and the 
 Files changed: `data/campus-calendar.js`, `js/calendar.js`, `tests/calendar.cjs` (new); `js/sections/chronos-buildings.js`, `js/sections/real-anomalies.js`, `css/styles.css`, `index.html`, `README.md`, `DEVELOPMENT_LOG.md`, `AI_USE.md`.
 
 Limitations: calendar context is unverified explanatory evidence, not a label or confirmed cause; coverage is January–June 2026. No private measurements or personal paths are recorded here.
+
+## 2026-12-01 — Impeccable product context
+
+Verbatim user prompt:
+
+```text
+$impeccable init
+```
+
+The accompanying repository and skill context contained local account paths and is omitted from this shared record for secure handling.
+
+The user invoked init and supplied the capstone instructions. Codex checked the implemented workflows and evidence boundaries, added `PRODUCT.md` and `.impeccable/live/config.json`, and appended this record and `DEVELOPMENT_LOG.md`. No interview answer arrived before drafting. The product record marks inferred user jobs and success criteria, leaves audience priority open, and does not set a landing-page or showcase build-path preference. Human review is pending.
+
+Validation covered the Impeccable context and CSP checks, source review, schema marker, platform, referenced files, navigation, Live JSON and insertion anchor, whitespace, and complete diff/status review. A browser and Live session were not run for these documentation and configuration changes. Associated commit: none.
+
+## 2026-12-01 — DERCONNECT UI/UX design audit and plan
+
+User prompt follows verbatim except two personal names, which are redacted in this shared record. The accompanying installed skill and workspace instructions were supplied separately. They include local account paths and are identified here without reproducing those paths.
+
+```text
+Use the installed $impeccable skill throughout this task.
+
+# DERConnect Dashboard — Comprehensive UI/UX Redesign
+
+## Background
+
+We are a UC San Diego Data Science capstone team collaborating with Azimuth AI and DERConnect to develop an electrical monitoring and anomaly investigation dashboard.
+
+Our instructor, [personal name redacted], recently provided direct feedback that our existing dashboard has an immediately recognizable AI-generated aesthetic. While the functionality is substantial, the visual design and user experience do not meet the standards of a thoughtfully designed modern product. He specifically recommended Impeccable (https://impeccable.style/) as a resource for improving our interface.
+
+We want to address this feedback through a comprehensive, intentional UI/UX redesign, rather than simply changing colors, fonts, and border radii.
+
+We are working on the shared `design/impeccable-ui-refinement` branch.
+
+## 1. Understand the existing product
+
+Before proposing changes, thoroughly inspect the repository, including:
+
+- PRODUCT.md
+- README.md
+- DEVELOPMENT_LOG.md
+- AI_USE.md
+- index.html
+- css/styles.css
+- js/app.js
+- js/charts.js
+- js/ui.js
+- js/sections/
+- Existing data integrations, schemas, and automated tests
+
+Understand the current architecture, navigation, functionality, design tokens, visualization patterns, data sources, and investigation workflows.
+
+The dashboard has undergone substantial development throughout the quarter. Previous instructions in AI_USE.md may have prohibited broad redesigns because those tasks were scoped to specific functionality. This task explicitly authorizes proposing a comprehensive frontend redesign while preserving existing functionality and data integrity.
+
+## 2. Establish the product and design context
+
+Update PRODUCT.md where appropriate to reflect the following direction.
+
+Our primary intended users are electrical engineers and campus energy operators. Facilities managers, building managers, sustainability staff, and researchers are secondary audiences.
+
+This prioritization is a working design assumption based on our recent meeting with DERConnect representative [personal name redacted], rather than a conclusion from completed user testing.
+
+[personal name redacted] emphasized that identifying anomalies alone is insufficient. Operators need to understand what happened, where it happened, how unusual the behavior was, what supporting electrical measurements are available, and whether the event warrants further investigation.
+
+The dashboard should support the following workflow:
+
+Monitor → Detect → Investigate → Interpret → Review
+
+Our desired design personality is:
+
+- Technical
+- Precise
+- Professional
+- Understated
+- Purposeful
+- Trustworthy
+
+The interface should feel like a credible electrical monitoring and investigation product that could eventually be incorporated into UCSD's Triton Grid platform, rather than a generic AI-generated analytics dashboard.
+
+## 3. Inspect the rendered dashboard
+
+Do not rely exclusively on reading the source code.
+
+Launch the dashboard using its existing local HTTP server workflow. Use the available browser tooling, Impeccable Live, or existing browser testing infrastructure to inspect the actual rendered interface.
+
+Capture baseline screenshots of the major dashboard views, including both real-data and synthetic-data experiences.
+
+Inspect desktop layouts, smaller viewport sizes, and both light and dark themes.
+
+Evaluate:
+
+- Navigation and information architecture
+- Visual hierarchy
+- Typography
+- Layout and spacing
+- Information density
+- Data visualization quality
+- Chart readability
+- Color semantics
+- Interaction design
+- Accessibility
+- Responsiveness
+- Consistency between pages
+- Redundant or unnecessary UI elements
+- Recognizable AI-generated design patterns
+
+Clearly distinguish issues verified through rendered inspection from issues inferred from source code.
+
+If browser access is unavailable, report that limitation rather than claiming to have inspected the rendered product.
+
+## 4. Perform a comprehensive Impeccable design critique
+
+Use Impeccable's critique and audit capabilities, as available in the installed version.
+
+Identify the specific design decisions that make the current dashboard feel AI-generated, generic, overly templated, or visually unrefined.
+
+Look particularly for:
+
+- Excessive card-based layouts
+- Unnecessary nested containers
+- Repetitive component structures
+- Excessive rounded corners, borders, shadows, and badges
+- Decorative icons without functional meaning
+- Weak or inconsistent typography
+- Excessive explanatory text
+- Poor use of whitespace
+- Equally weighted information that should have different priorities
+- Unnecessary dashboard summary metrics
+- Charts that are visually subordinate to surrounding interface components
+- Inconsistent visual treatment across historical and synthetic views
+
+Do not assume every item above is currently a problem. Evaluate the actual dashboard and provide evidence.
+
+Prioritize findings according to their impact on usability, visual quality, and the operator's ability to investigate electrical events.
+
+## 5. Develop a cohesive redesign direction
+
+Propose a distinctive visual identity and information architecture appropriate for electrical monitoring software.
+
+Useful design references include:
+
+- Grafana: technical time-series visualizations and monitoring workflows
+- Linear: restrained typography, navigation, and visual hierarchy
+- Schneider Electric EcoStruxure Power Monitoring Expert: electrical monitoring and domain-specific workflows
+- Datadog: event investigation, contextual drill-down, and operational monitoring
+
+Use these as conceptual references rather than directly copying their interfaces. If you cannot inspect a reference, do not claim that you have.
+
+Avoid generic SaaS dashboard aesthetics. The goal is not to produce another collection of polished KPI cards.
+
+Prioritize:
+
+- Data visualization as the primary visual element
+- Efficient navigation between buildings, meters, and electrical events
+- Clear distinction between measured values, expected values, anomaly scores, and thresholds
+- Meaningful event highlighting and annotations
+- Appropriate information density for technical users
+- Progressive disclosure of advanced diagnostic information
+- Clear links between event lists and supporting time-series evidence
+- Consistent timestamp formatting, units, legends, and chart interactions
+- Restrained use of semantic colors
+- Readable, accessible typography
+- Consistency across real and synthetic workflows
+
+Consider whether the existing navigation structure should be reorganized. Preserve access to existing capabilities, but do not assume every current page, component, or arrangement must remain visually unchanged.
+
+Propose a design system covering:
+
+- Typography and hierarchy
+- Color palette and semantic colors
+- Spacing and layout
+- Navigation
+- Tables
+- Chart styling and visual encodings
+- Buttons and interactive controls
+- Event indicators
+- Loading, empty, error, and unavailable states
+- Light and dark theme behavior
+
+Develop one recommended design direction with clear reasoning instead of presenting several generic aesthetic alternatives.
+
+## 6. Preserve real and synthetic data
+
+We have intentionally decided to retain both real DERConnect data and synthetic data for now.
+
+The real data and anomaly team's current model outputs demonstrate our actual integration and detection capabilities.
+
+The synthetic data demonstrates the intended future experience, including classified anomaly types, contextual evidence, and evaluation metrics that are not yet fully available from the real-data integration.
+
+Do not remove the synthetic functionality.
+
+However:
+
+- Clearly distinguish historical measurements from synthetic demonstrations.
+- Preserve the provenance of every measurement and model output.
+- Do not present synthetic labels or evaluation metrics as validated real-world results.
+- Do not invent real-data classifications, electrical fault diagnoses, confidence probabilities, or performance metrics.
+- Preserve explicit unavailable states when information is missing.
+- Retain a clear distinction between statistical unusualness and operational severity.
+
+Consider how both experiences can share a cohesive design language without misleading users about the underlying data.
+
+## 7. Scope and implementation constraints
+
+This task is exclusively focused on the dashboard's UI/UX.
+
+Do not implement:
+
+- AI chatboxes or conversational assistants
+- LLM integration
+- Triton AI integration
+- Retrieval-augmented generation
+- New anomaly detection models
+- New electrical fault classification algorithms
+- Live DERConnect API integration
+- Fabricated electrical measurements or unsupported features
+
+Preserve the existing HTML, CSS, JavaScript, and SVG architecture. Do not migrate to React, introduce a frontend framework, or add dependencies without a compelling, explicitly justified reason.
+
+Preserve existing functionality, including data loading, model outputs, filters, chart interactions, routing, review states, persistence, CSV handling, academic-calendar functionality, and real/synthetic data separation.
+
+The final product should remain compatible with the existing GitHub Pages deployment approach.
+
+## 8. Deliverables for this phase
+
+This is the design audit and planning phase only. Do not implement the frontend redesign yet.
+
+Provide:
+
+1. A concise assessment of the existing product and architecture.
+2. A prioritized, evidence-based Impeccable critique.
+3. Baseline screenshots of the existing dashboard, where possible.
+4. An assessment of the current navigation and operator workflows.
+5. A recommended information architecture.
+6. A cohesive visual design direction and proposed design system.
+7. Page-by-page recommendations covering the existing dashboard experiences.
+8. Specific recommendations for improving the time-series visualizations and anomaly investigation experience.
+9. A phased implementation plan.
+10. A regression-testing and visual-validation plan.
+11. Any unresolved design decisions, assumptions, or limitations.
+
+You may update PRODUCT.md and create design documentation such as DESIGN.md and a redesign plan. You may capture screenshots and run non-destructive inspection commands.
+
+Do not modify the existing application frontend, data pipelines, or anomaly detection logic during this phase.
+
+Do not commit, push, merge, or deploy changes.
+
+Be critical, ambitious, and specific. We are not looking for incremental cosmetic improvements. We want to establish the foundation for a comprehensive redesign that demonstrates intentional product design, technical maturity, and a clear understanding of our intended users.
+```
+
+AI contribution: applied Impeccable's product context, critique, technical audit, and Operate guidance. Codex and two isolated assessment agents reviewed current source, schemas, tests, documentation, screenshots, and browser state. Codex reproduced a historical queue navigation discrepancy in Chrome, assessed screenshot and detector evidence, and wrote the product update, system specification, and redesign plan. Official documentation from the named design references informed specific interaction principles.
+
+Human contribution: supplied the phase scope, instructor feedback, intended operator audience, DERConnect meeting context, and provenance requirements. Human validation of the design direction is pending.
+
+Validation: reviewed the live dashboard on the local HTTP server and captured 22 screenshots at desktop, short desktop, and mobile dimensions with both themes represented. The capture reported zero page and console errors. Completed Impeccable source and rendered scans, 12 pure Node scripts including follow-up reconciliation on the committed Chronos-2 export, 36 Python tests, and eight successful targeted browser suites. One existing real-event browser suite timed out on its event-ID link locator. The two report suites passed on Chrome via a temporary launcher adapter because Edge was unavailable. JavaScript syntax, screenshots, Markdown links, and Git diff checks were verified.
+
+Limitations: phase captures use labeled test fixtures. Historical Chronos-2 screens use committed retrospective output. User testing, cross-browser review, screen-reader testing, physical touch, and timed performance validation are pending.
+
+Files changed: `PRODUCT.md`, `DESIGN.md`, `docs/DERCONNECT_REDESIGN_PLAN.md`, `docs/design-baseline/` (index and 22 PNGs), `.impeccable/critique/` (one stored report), `DEVELOPMENT_LOG.md`, and `AI_USE.md`. Associated commit: none.
+
+## 2026-12-01 — DERCONNECT final design review and Historical Monitoring disposition
+
+Verbatim user prompt:
+
+```text
+Before proceeding with implementation, I want to provide an important clarification about the existing dashboard and review your completed design audit.
+
+Continue using the installed $impeccable skill.
+
+## Important clarification: Historical Monitoring
+
+The existing standalone Historical Monitoring page was originally created as a temporary workspace for experimenting with real DERConnect measurements before their integration into the main dashboard.
+
+Now that we have integrated real DERConnect data and the anomaly team's model outputs into the dashboard, this standalone page may no longer serve a meaningful product purpose.
+
+Do not assume that Historical Monitoring should become the primary landing page simply because it contains real measurements.
+
+Instead, our desired direction is for the integrated real-data experience to become the primary product, with real measurements, building and meter exploration, model detections, and anomaly investigation incorporated into a cohesive operator-facing workspace.
+
+Audit the existing Historical Monitoring functionality against the newer real-data views.
+
+Identify:
+
+- Functionality that is already duplicated elsewhere.
+- Functionality that remains unique and valuable.
+- Functionality that was primarily intended for temporary development or experimentation.
+- Useful components, visualizations, and data-loading capabilities that should be consolidated into other views.
+
+If the standalone Historical Monitoring destination is redundant, propose removing it from the primary navigation. Preserve useful underlying functionality and data integrations rather than blindly deleting the associated code.
+
+## Real versus synthetic data
+
+We still want to retain our synthetic data because it demonstrates intended future capabilities that the anomaly team's real-data outputs do not yet fully support, particularly classified anomaly types, contextual evidence, and evaluation metrics.
+
+However, the dashboard's primary identity should be a real electrical monitoring and anomaly investigation product, not a synthetic-data demonstration.
+
+Consider organizing the dashboard around two conceptual areas:
+
+**Primary operational workspace:**
+
+- Overview
+- Buildings and Meters
+- Anomaly Investigation
+
+**Research and demonstration workspace:**
+
+- Synthetic anomaly exploration
+- Model evaluation
+- Ground-truth comparisons
+- Controlled anomaly scenarios
+
+These are conceptual suggestions, not mandatory page names or a rigid navigation structure. Develop the most appropriate information architecture based on your understanding of the existing implementation.
+
+Clearly distinguish actual historical measurements, real model outputs, synthetic measurements, simulated event labels, and evaluation results.
+
+Do not imply that historical measurements are live.
+
+## Review the completed design audit
+
+Please present and, where appropriate, revise your completed design proposal in light of this clarification.
+
+Provide:
+
+1. Your most important findings about what makes the existing dashboard look AI-generated, with specific examples from the rendered interface.
+2. An assessment of whether the standalone Historical Monitoring page is still necessary.
+3. Your revised proposed information architecture and navigation structure, compared with the current structure.
+4. The recommended visual identity, including typography, color palette, spacing, component styling, information density, and chart design.
+5. The most significant proposed changes to each major dashboard experience.
+6. Your recommendations for consolidating redundant pages, controls, charts, and workflows without losing meaningful functionality.
+7. How the integrated real-data workspace and synthetic research experience should coexist.
+8. The phased implementation plan.
+9. Any unresolved design decisions, assumptions, or limitations.
+
+Prioritize visualization quality, operator workflows, and intentional information hierarchy over decorative interface styling.
+
+We are open to substantial changes in layout, navigation, and presentation. Preserving functionality does not mean preserving every existing page or component arrangement.
+
+Continue to exclude AI chatboxes, LLM integration, RAG, new anomaly detection models, and live API integration from this redesign.
+
+Update PRODUCT.md, DESIGN.md, and the redesign plan where necessary to reflect this clarification.
+
+Also provide the exact local file paths to the design documentation and baseline screenshots. Identify the five most representative screenshots for understanding the existing dashboard's design weaknesses.
+
+Do not implement frontend changes yet. Do not commit, push, merge, or deploy. We are completing the final human review before authorizing implementation.
+```
+
+The installed Impeccable instructions were supplied separately and include local account paths, which are omitted from this shared record.
+
+AI contribution: applied Impeccable's context, Shape, and Operate guidance to revise the existing proposal. Compared the standalone phase workflow against the integrated historical Overview, meter profiles, and candidate investigation. Traced the shared catalog, configured export entry, comparison and chart code, and relevant tests. Recommended transferring unique measurement capabilities before removing the primary navigation item and preserving its legacy hash. Updated the products and design records and selected five representative existing browser captures.
+
+Human contribution: clarified that integrated real DERCONNECT operations should define the product, the standalone view originated as a pilot, synthetic evidence should remain accessible in a distinct research area, and implementation awaits human approval.
+
+Validation: reviewed existing rendered baselines and current source, passed the historical session, catalog, synchronized comparison, and real-event Node suites, and checked Markdown links and Git diffs. No new browser session or screenshot capture ran in this documentation follow-up. Baselines use committed historical Chronos-2 outputs and labeled phase fixtures. Implementation and user validation are pending.
+
+Files changed: `PRODUCT.md`, `DESIGN.md`, `docs/DERCONNECT_REDESIGN_PLAN.md`, `docs/design-baseline/README.md`, `DEVELOPMENT_LOG.md`, and `AI_USE.md`. Associated commit: none.
+
+## 2026-12-01 — DERCONNECT comprehensive UI/UX redesign implementation
+
+User prompt follows verbatim except one personal name, which is redacted in this shared record. The installed skill was supplied separately and includes local account paths.
+
+```text
+Continue using the installed $impeccable skill throughout this task.
+
+# DERConnect Dashboard — Comprehensive UI/UX Redesign Implementation
+
+We have completed the design audit, established the product context, reviewed the existing rendered dashboard, and revised the information architecture.
+
+You are now authorized to implement the comprehensive UI/UX redesign on the shared `design/impeccable-ui-refinement` branch.
+
+## 1. Implementation objectives
+
+Use the completed PRODUCT.md, DESIGN.md, design audit, revised redesign plan, and baseline screenshots as the foundation for implementation.
+
+Our instructor, [personal name redacted], identified the recognizable AI-generated aesthetic of our existing dashboard as a major weakness. He also emphasized prioritizing the quality of our visualizations over spending excessive time building surrounding interface components.
+
+The redesigned dashboard should feel like an intentionally designed, technically sophisticated electrical monitoring and anomaly investigation product.
+
+This must be a substantial and noticeable improvement over the existing interface, not merely a cosmetic refresh.
+
+We authorize significant changes to layout, navigation, component structure, visual hierarchy, chart presentation, and information architecture where justified.
+
+Preserve meaningful functionality, not necessarily the original presentation of every feature.
+
+## 2. Design philosophy
+
+Prioritize the needs of electrical engineers and campus energy operators, with facilities managers and researchers as secondary audiences. This audience prioritization is a working design assumption pending user validation.
+
+Create an interface that is:
+
+- Technical without being intimidating.
+- Information-dense without being cluttered.
+- Visually restrained without being bland.
+- Professional without resembling a generic enterprise dashboard template.
+- Efficient for investigation and interpretation.
+- Consistent across every view.
+
+Use the visual direction established in DESIGN.md, but refine it when rendered inspection reveals better solutions.
+
+Avoid common AI-generated interface patterns, including unnecessary card grids, nested panels, decorative icons, repetitive badges, excessive rounded corners, gradients, unnecessary shadows, generic headings, and excessive explanatory copy.
+
+Do not replace these patterns with an equally generic minimalist template. Every major design decision should serve a product or usability purpose.
+
+## 3. Information architecture and navigation
+
+Implement the revised information architecture from the design audit, with the integrated real-data experience as the primary product.
+
+The main operational workspace should enable users to:
+
+- Understand campus electrical activity.
+- Explore buildings and meters.
+- Inspect electrical measurements and consumption patterns.
+- Identify model-detected events.
+- Investigate anomalies and supporting evidence.
+- Review events and record observations.
+
+The existing standalone Historical Monitoring page was originally a development and experimentation workspace created before the newer real-data integration.
+
+Remove it as a primary navigation destination if the completed audit confirms that it is redundant.
+
+Consolidate any remaining unique and useful capabilities into appropriate operational views or data utilities. Preserve necessary loaders, validation logic, phase measurements, comparison capabilities, and other functionality that remains valuable.
+
+Do not blindly delete its underlying implementation.
+
+The default landing experience should be a meaningful integrated real-data overview, not an experimental data loader, pilot setup screen, or synthetic dashboard.
+
+If real data is unavailable, present an honest and useful unavailable state rather than silently substituting simulated measurements.
+
+Preserve access to existing deep links where reasonably possible. Update navigation, route handling, and relevant tests to reflect intentional information architecture changes.
+
+## 4. Visualizations are the primary workspace
+
+This is one of the most important requirements of the entire redesign.
+
+Treat the dashboard's visualizations as analytical tools rather than decorative charts.
+
+Prioritize:
+
+- Generously sized primary time-series visualizations.
+- Clear and consistent axes, units, ticks, timestamps, and legends.
+- Distinct visual encodings for measured demand, expected demand, forecast intervals, model scores, detection thresholds, and flagged events.
+- Appropriate use of point markers and shaded anomaly intervals.
+- Clear visual distinction between missing readings and valid zero measurements.
+- Readable annotations that support investigation without obscuring data.
+- Effective comparison between related meters and electrical measurements where supported.
+- Consistent chart interactions and hover behavior.
+- Meaningful historical context.
+- Readable chart layouts in both light and dark themes.
+- Appropriate visualization behavior at different viewport sizes.
+
+Where useful, introduce coordinated or synchronized chart interactions using existing available data and capabilities.
+
+Avoid introducing additional charts simply to fill empty space. Every visualization should answer a meaningful operational or analytical question.
+
+Inspect and refine the existing SVG chart implementation rather than replacing it with an unnecessary dependency.
+
+## 5. Redesign the anomaly investigation experience
+
+Anomaly investigation should be one of the strongest and most distinctive experiences in the dashboard.
+
+A user opening a detected event should be able to quickly determine:
+
+- Where the event occurred.
+- When it occurred and how long it lasted.
+- Which measurement or meter was affected.
+- What the observed electrical behavior looked like.
+- What the model expected, if available.
+- Why the event was flagged, based on available model evidence.
+- What additional evidence is available.
+- What remains unknown.
+- Whether the event requires further investigation.
+
+Move the primary electrical time-series visualization into a prominent position.
+
+Avoid burying the most important evidence beneath summary cards, large introductory sections, or repetitive event metadata.
+
+Use a clear hierarchy of primary evidence, supporting facts, and secondary diagnostics.
+
+Preserve review functionality, notes, event identifiers, model evidence, existing classifications where valid, and browser-local persistence.
+
+Do not imply that reviewing an event confirms a diagnosis.
+
+## 6. Redesign building and meter exploration
+
+Improve the ability to scan and compare buildings and meters without requiring users to inspect many repetitive cards.
+
+Use an appropriate combination of tables, structured directories, compact summaries, and detailed profiles.
+
+Prioritize:
+
+- Clear building and meter identities.
+- Search and filtering.
+- Measurement availability and coverage.
+- Relevant electrical measurements.
+- Associated detections.
+- Efficient transitions between meter exploration and event investigation.
+- Comparison of related measurements where supported.
+
+Preserve existing meaningful analytical capabilities, including academic-calendar context and phase-specific measurements where actually available.
+
+Do not invent measurements, meter relationships, or building metadata.
+
+## 7. Retain synthetic data and model evaluation
+
+We have explicitly decided not to remove synthetic data at this stage.
+
+Synthetic data remains useful for demonstrating intended future capabilities, including:
+
+- Classified anomaly types.
+- Contextual evidence.
+- Controlled anomaly scenarios.
+- Ground-truth comparisons.
+- Precision, recall, F1, and detector evaluation.
+- Investigation experiences not yet fully supported by actual model outputs.
+
+Organize these capabilities into a clearly distinguished research and demonstration experience.
+
+Use a cohesive design language shared with the operational workspace.
+
+Ensure that users cannot confuse synthetic measurements, synthetic ground truth, or synthetic evaluation results with actual DERConnect measurements and validated real-world model performance.
+
+Preserve access to the existing synthetic exploration and evaluation functionality while allowing its presentation and navigation to be substantially improved.
+
+## 8. Data integrity and functional constraints
+
+Preserve the existing data integrations and model outputs.
+
+Do not change anomaly detection algorithms, model thresholds, statistical definitions, classification logic, severity calculations, data-generation procedures, or data contracts merely to accommodate a visual redesign.
+
+Do not invent real-data classifications, electrical fault diagnoses, confidence probabilities, evaluation metrics, or unavailable measurements.
+
+Keep statistical anomaly scores distinct from operational severity.
+
+Make historical data provenance and measurement availability explicit. Do not imply that historical data is live.
+
+Preserve all meaningful existing capabilities, including:
+
+- Real DERConnect integration.
+- Chronos-2 model outputs.
+- Synthetic data.
+- CSV handling.
+- Existing data validation.
+- Academic-calendar functionality.
+- Review states and notes.
+- Browser-local persistence.
+- Navigation and deep links.
+- Chart interactions.
+- Light and dark themes.
+
+Maintain the existing plain HTML, CSS, JavaScript, and SVG architecture. Preserve GitHub Pages compatibility and the no-build-step deployment approach.
+
+Avoid introducing external dependencies, frameworks, or unnecessary architectural migrations.
+
+## 9. Implementation workflow
+
+Implement the redesign in coherent phases, following the revised plan.
+
+Begin with the shared design system, application shell, navigation, typography, layout, and component foundations.
+
+Then implement the integrated real-data overview, building and meter exploration, and anomaly investigation workflows.
+
+Afterward, redesign the synthetic research experience, model evaluation views, and remaining utilities.
+
+Prioritize the core operational experience and visualization quality over minor decorative refinements.
+
+Use Impeccable's available design commands and automatic design hook throughout implementation.
+
+After each major phase:
+
+- Inspect the actual rendered interface.
+- Compare against the baseline screenshots.
+- Exercise relevant interactions.
+- Run relevant regression tests.
+- Resolve significant design and usability problems before proceeding.
+
+Do not rely solely on passing automated design checks as evidence of good visual design.
+
+Use the available browser tooling or Impeccable Live to evaluate actual rendered results.
+
+You are authorized to proceed through these implementation phases without stopping for approval after each phase, provided changes remain within the agreed scope.
+
+## 10. Testing and validation
+
+Run the relevant existing Node, Python, and browser regression suites.
+
+The previous audit identified one pre-existing browser test timeout related to an event-ID link whose visible text had changed to a timestamp. Investigate it and distinguish pre-existing issues from regressions introduced by the redesign.
+
+Update tests where intentional UI and navigation changes make previous selectors or presentation assumptions obsolete. Do not weaken meaningful test assertions merely to obtain passing results.
+
+Verify:
+
+- Navigation and deep-link behavior.
+- Real and synthetic data separation.
+- Building and meter selection.
+- Event selection and investigation.
+- Chart rendering and interactions.
+- Data filters.
+- Review persistence.
+- CSV handling.
+- Academic-calendar functionality.
+- Missing and unavailable states.
+- Responsive layouts.
+- Keyboard interaction.
+- Accessibility and contrast.
+- Light and dark themes.
+
+Capture representative before-and-after screenshots using comparable viewport sizes, datasets, and page states.
+
+Perform a final Impeccable critique, audit, and polish pass. Address meaningful findings.
+
+## 11. Strict non-goals
+
+Do not implement an AI chatbox, conversational assistant, LLM integration, Triton AI integration, RAG, new anomaly detection models, new electrical fault classification algorithms, or live DERConnect API integration.
+
+These belong to future project work and are explicitly outside this redesign.
+
+## 12. Final deliverables
+
+At the end of implementation, provide:
+
+1. A concise summary of the most significant design changes.
+2. The final information architecture.
+3. The major visualization improvements.
+4. A description of how Historical Monitoring functionality was consolidated or retained.
+5. A description of how real and synthetic experiences are organized.
+6. The updated design documentation.
+7. Exact local paths to before-and-after screenshots.
+8. A summary of automated and manual validation results.
+9. Any remaining bugs, limitations, unresolved design decisions, or assumptions.
+10. A complete summary of modified files and implementation scope.
+
+Update AI_USE.md and DEVELOPMENT_LOG.md consistently with the repository's existing documentation practices.
+
+Review the working-tree diff for accidental changes, machine-specific configuration, local tooling files, generated artifacts, and sensitive data before recommending anything for version control.
+
+Do not commit, push, merge, or deploy. Leave the completed redesign available locally for our visual review and team approval.
+
+The goal is a genuinely improved product that demonstrates intentional design, excellent analytical visualizations, and a meaningful understanding of electrical monitoring workflows.
+
+Proceed with implementation now.
+```
+
+AI contribution: implemented the static operations and research routing, redesigned shared styles and directories, moved power and detector evidence into the primary investigation view, connected timestamp interaction, consolidated the phase loader and comparison entry, fixed filtered candidate navigation, and updated the browser regressions and design records. Used the installed Impeccable context, hook, rendered capture, independent critique, audit, and polish passes. Temporary browser tooling stayed outside the project.
+
+Human contribution: authorized implementation on the shared branch and supplied the reviewed information architecture, evidence constraints, audience assumption, and instructor feedback. Final product acceptance and operator validation remain pending.
+
+Validation: 12 pure Node scripts with committed-run checks enabled, 36 Python tests, 20 fixture-backed Chrome suites, and four targeted Chrome reruns with the committed Chronos-2 run passed. Focused browser checks exercised 320 px touch emulation, keyboard and linked chart cursors, theme persistence, measurement comparison and project-subpath asset resolution. Updated the pre-existing timestamp link locator while retaining its route, activation, history, and reload assertions. Captured 17 after screenshots and mapped them to the existing before set. The optional independently reconciled private phase-export check was outside the available test fixture scope. Device hardware, assistive technology, additional browsers and operator usability were not tested.
+
+Files changed: see the complete map in `docs/design-after/README.md`, including the shell, styles, SVG primitives, section renderers, phase session/comparison and review code, browser tests, design and project records, and paired review screenshots. The Impeccable critique archive is local and ignored. Associated commit: none.
+
+## 2026-12-01 — Redesign implementation checkpoint
+
+### User prompt
+
+> Resume our DERCONNECT dashboard redesign from the existing working tree. Continue using the installed $impeccable skill.
+>
+> Our previous implementation was interrupted by a usage limit. We have since manually reviewed the rendered dashboard and confirmed that the major architectural changes are functional.
+>
+> Before making further design improvements:
+>
+> - Verify the current branch and preserve all existing changes.
+> - Review the implementation status against the redesign plan.
+> - Reconcile the late strictEqual assertion failure with DEVELOPMENT_LOG.md, which reports all 20 browser suites passing.
+> - Identify any unfinished implementation or validation tasks.
+> - Resolve any confirmed regressions without weakening meaningful test assertions.
+>
+> Provide a concise checkpoint summary of completed work, remaining issues, and current test results.
+>
+> Do not repeat the comprehensive design audit or restart the redesign. Do not make additional aesthetic changes during this checkpoint.
+>
+> Do not commit, push, merge, or deploy.
+
+### AI and human contributions
+
+AI verified the branch, HEAD, working-tree state, implementation plan, repository logs, test artifacts, and Impeccable hook status. AI identified that the reported strict-equality could refer to a separate screenshot walkthrough rather than the 20 browser regression scripts, reran that walkthrough and the phase comparison, phase catalog, and real-building browser suites, and recorded the distinction and remaining validation limits in DEVELOPMENT_LOG.md. No application code or aesthetic changes were made. Human contribution was the checkpoint request and confirmation of the rendered architecture. No commit was made.
+
+### Validation and limitations
+
+The separate desktop/mobile screenshot walkthrough passed on Chrome 158.0.8127.89, including its viewport-width assertions. `tests/history-comparison-browser.cjs`, `tests/history-catalog-browser.cjs`, and `tests/real-buildings-browser.cjs` passed on the current working tree. The prior 20-suite result remains a separate recorded run. Its late screenshot assertion's original stack trace was not retained, so its exact route is unknown; no current failure reproduced. `git diff --check` passed. Private reconciliation data, physical hardware, assistive technology, Safari/Firefox and operator tests remain unavailable or pending.
+
+Files changed in this checkpoint: AI_USE.md and DEVELOPMENT_LOG.md. Associated commit: none.
+
+## 2026-12-01 — Impeccable side-tab triage
+
+### User prompt
+
+> <hook_prompt hook_run_id="stop:1:[local checkout]/.codex/hooks.json">[impeccable@1] Findings marked attribution unknown may predate this session; do not treat them as regressions or broaden the task to chase them.
+>
+> [impeccable@1] Design hook findings requiring review in css/styles.css (3 issue(s)):
+> - L39 [side-tab] [attribution unknown] Side-tab accent border. A bar down one side of a rounded box. Use a full border, a background tint, or a leading icon or label instead.
+> - L665 [side-tab] [attribution unknown] Side-tab accent border.
+> - L723 [side-tab] [attribution unknown] Side-tab accent border.
+>
+> Triage each finding, then state in your reply what you fixed, what you suppressed, and what you left standing:
+> - Real design problem: fix it. Keep intentional design as designed.
+> - Confident false positive or sanctioned exception (an intentional demo or fixture, documentation of bad design, literal or domain-appropriate motion, a choice the user confirmed): persist the narrowest ignore yourself and disclose it. Run `'.agents/skills/impeccable/scripts/impeccable' hooks ignore-value &lt;rule&gt; "&lt;value&gt;" --reason "&lt;who decided: evidence&gt;"` with the pair shown on the finding line, or value "*" plus `--file &lt;path&gt;` when the line shows none. Write "user confirmed" in a reason only when the user did.
+> - Unsure: leave it as is and give the reason in one line. Ask the user only when you genuinely cannot decide.
+>
+> Self-serve ends at ignore-value: `ignore-file` and `ignore-rule` need the user's explicit approval, and never add an ignore to push a blocked write through. Full suppression ladder: /impeccable hooks.
+> </hook_prompt>
+
+### AI and human contributions
+
+AI reviewed the affected CSS and DESIGN.md. It treated all three side stripes as real design issues, converted them to full borders, preserved semantic colors, and added no detector suppression. Human contribution: supplied the hook findings for triage; no user confirmation was claimed. No application behavior or data logic changed.
+
+### Validation and limitations
+
+Impeccable `detect --json css/styles.css` returned `[]`. `tests/real-events-browser.cjs` and `tests/csv-upload-browser.cjs` passed in Chrome. Inspected the rendered calendar-context view. A rendered screenshot attempt for the meter panel timed out while waiting for its event detail; the corresponding browser regression passed. `git diff --check` passed.
+
+Files changed: `css/styles.css`, `DEVELOPMENT_LOG.md`, and `AI_USE.md`. Associated commit: none.
+
+## 2026-12-01 — Shared visual refinement
+
+### User prompt
+
+```
+Continue using the installed $impeccable skill.
+
+We have completed a human visual review of the redesigned dashboard. We approve the major information architecture changes, the integrated real-data-first experience, the removal of standalone Historical Monitoring from primary navigation, and the separation of synthetic research functionality.
+
+However, we believe the visual design has overcorrected in its attempt to remove AI-generated aesthetics. The interface is now more restrained and technically credible, but some views feel excessively stripped down, generic, and visually underdeveloped.
+
+This task is a focused visual refinement pass, not another comprehensive redesign.
+
+## Human visual review findings
+
+- Typography is too uniform and somewhat small. Improve readability and establish a stronger hierarchy between page titles, section headings, analytical values, metadata, and explanatory text.
+- The dark theme feels overly muted. Improve tonal separation, contrast, and visual depth without introducing decorative gradients or excessive shadows.
+- The sidebar is functional but lacks a distinctive product identity.
+- Links, dropdowns, buttons, and expandable sections sometimes resemble default browser controls rather than components of a cohesive application.
+- Tables are cleaner but visually repetitive.
+- Some views alternate between cramped information and excessive unused space.
+- The Research & demo secondary navigation resembles ordinary hyperlinks rather than an integrated application navigation system.
+- The current theme button could communicate its purpose and active state more intuitively.
+
+## Desired direction
+
+Create a refined, modern, technically credible electrical monitoring interface with a distinctive but understated visual identity.
+
+Use intentional typography, balanced spacing, purposeful color, subtle surface differentiation, and consistent component styling.
+
+Draw inspiration from the precision of modern observability and engineering software rather than generic AI-generated SaaS dashboards.
+
+Do not confuse eliminating decorative excess with eliminating visual personality.
+
+## Scope
+
+Focus on the shared application shell, typography, color system, navigation, tables, controls, spacing, and visual consistency across light and dark themes.
+
+Preserve the existing architecture, data, navigation destinations, workflows, chart functionality, and analytical capabilities.
+
+Do not redesign the individual analytical workflows yet. We will address Overview, Buildings & Meters, and Anomaly Investigation separately.
+
+Inspect the rendered application before and after changes. Use Impeccable's available design guidance and critique capabilities, but do not optimize solely for its automated detector.
+
+Capture representative before-and-after screenshots of the shared visual changes in both themes.
+
+Run targeted regression checks for the affected components. Do not repeat the full comprehensive audit or every unrelated test suite.
+
+Also briefly confirm whether the previously reported strictEqual assertion failure remains unresolved.
+
+Update the existing development documentation with a concise account of this refinement.
+
+Do not commit, push, merge, or deploy.
+
+Implement this focused visual refinement now.
+```
+
+Human contribution: approved the information architecture and identified readability, identity and component issues during visual review. AI contribution: applied Impeccable’s polish guidance and reviewed matched captures for hierarchy, contrast and component consistency. Updated `css/styles.css`, `index.html`, `tests/section-navigation.cjs`, `DESIGN.md`, `docs/design-refinement/`, `DEVELOPMENT_LOG.md`, and this record. See the development entry for validation and limitations. Associated commit: none.
+
+## 2026-12-01 — Historical Overview and meter directory
+
+### User prompt
+
+```
+Continue using the installed $impeccable skill.
+
+We have manually reviewed the latest visual refinement in both light and dark themes and approve the shared visual identity, typography, sidebar, color system, and general component styling.
+
+Preserve this design direction.
+
+We also reviewed the individual meter profile and historical event investigation page. Both are strong foundations, particularly the chart-first event detail layout with supporting evidence alongside the visualization.
+
+This next task is a focused improvement of the Overview and Buildings & Meters analytical experiences.
+
+## 1. Improve the Overview
+
+The current landing page immediately presents an individual meter's power visualization without sufficient context about the overall monitored system.
+
+Introduce a compact analytical summary above the primary visualization.
+
+Consider displaying:
+
+- Number of meters in scope.
+- Number of candidate events.
+- Relevant data coverage or monitoring interval.
+- Review progress, if supported by existing review data.
+- Calendar-associated candidate events, where useful.
+
+Calculate all values from existing data and appropriate filter scopes. Do not invent metrics or imply campus-wide coverage beyond the available meters.
+
+Avoid oversized KPI cards. Use a restrained, integrated summary strip with strong typography and minimal visual overhead.
+
+Keep the primary time-series visualization prominent and visible without excessive scrolling.
+
+Clearly distinguish the overall selected dataset scope from the individual meter being plotted. In particular, the label "Total active power" must not imply that a single meter's power is the aggregate power of all monitored meters.
+
+Improve the chart title, date-range presentation, and contextual controls where appropriate.
+
+Consolidate redundant explanatory text while preserving important scientific and operational qualifications.
+
+## 2. Improve chart inspection interactions
+
+Inspect the current chart interaction implementation.
+
+Where not already supported, improve direct pointer-based inspection using a visible crosshair, selected timestamp, contextual tooltip, and clear measured-versus-expected values.
+
+Retain the timestamp slider as an accessible keyboard interaction mechanism if useful.
+
+Make highlighted candidate intervals easy to identify and investigate.
+
+Preserve synchronization between the power and detector-score visualizations in event detail views.
+
+Ensure interactions remain usable on touch devices and do not introduce unnecessary chart dependencies.
+
+## 3. Improve Buildings & Meters
+
+The current real-data directory contains five meter rows, repeated unavailable facility metadata, repeated phase-export availability information, and substantial unused space.
+
+Transform this into a more useful analytical meter directory.
+
+Consider incorporating:
+
+- Compact power-profile sparklines derived from actual historical measurements.
+- Candidate event counts.
+- Review progress where available.
+- Actual power statistics or measurement coverage, where meaningful.
+- Clear navigation to individual meter profiles.
+- Appropriate sorting and filtering.
+
+Use a consistent, explicitly labeled comparison period for any displayed sparkline or computed metric.
+
+Ensure the visual encoding supports meaningful comparison between meters. If sparklines use independent scales, disclose that limitation.
+
+Preserve unavailable facility metadata and phase-measurement information without allowing repeated missing values to dominate the directory.
+
+Do not fabricate building names, facility types, meter mappings, or electrical measurements.
+
+Make the design scalable beyond the current five-meter dataset.
+
+Preserve the existing measurement management, import, comparison, and validation workflows.
+
+## 4. Preserve the stronger existing pages
+
+Do not substantially redesign the individual meter profile or individual event investigation layout.
+
+We approve their chart-first direction and supporting evidence hierarchy.
+
+Make only targeted improvements needed for consistency, shared chart interactions, or genuine usability issues.
+
+Preserve the synthetic research workspace, existing routes, review states, model outputs, and current data provenance boundaries.
+
+## 5. Scope and validation
+
+Use existing HTML, CSS, JavaScript, and SVG architecture.
+
+Do not introduce AI chat, LLM integration, new models, or new dependencies.
+
+Inspect actual rendered results using the existing browser tooling.
+
+Run targeted regression tests for the affected Overview, meter directory, meter profile, and chart interactions.
+
+Verify light and dark themes, responsive layouts, keyboard interaction, and accurate data scope.
+
+Capture representative after screenshots and update the existing development documentation concisely.
+
+Do not repeat the comprehensive design audit or unrelated full regression suites during this focused pass.
+
+Do not commit, push, merge, or deploy.
+
+Proceed with implementation.
+```
+
+The team confirmed the current visual system and evidence layouts. Codex applied the installed Impeccable Operate guidance, inspected before and after renders, implemented scoped Overview metrics, persistent chart inspection and a measured meter directory, and extended the targeted browser checks. See DEVELOPMENT_LOG.md for outcomes, files and limitations. Associated commit: none.
+
+## 2026-12-01 — Candidate queue, chart inspection and synthetic reports
+
+### User prompt
+
+```
+Continue using the installed $impeccable skill.
+
+We have manually reviewed the latest implementation and approve the current visual identity, information architecture, Overview summary, Buildings & Meters directory, shared-scale sparklines, and chart inspection interactions.
+
+The dashboard has improved substantially. Preserve the current design direction and do not undertake another comprehensive redesign.
+
+This is our final targeted analytical and usability refinement before comprehensive regression testing and team review.
+
+## 1. Improve the real candidate event log
+
+The existing event log is functional but remains comparatively basic.
+
+Improve its analytical usefulness through:
+
+- Sorting by timestamp, duration, absolute power deviation, and review status where appropriate.
+- Clearer separation of meter identity and event timestamp.
+- Compact signed deviation visualizations, such as zero-centered horizontal bars, if they improve scanning and comparison.
+- Consistent numeric alignment and readable units.
+
+Use actual exported observed-minus-expected values at the detector-score peak.
+
+If using deviation bars, use a consistent and explicitly communicated scale. Distinguish above-expected and below-expected power without implying severity, fault classification, or operational risk.
+
+Do not fabricate prioritization scores or confirmed anomaly labels.
+
+Preserve existing filters, event links, review statuses, calendar context, and filtered-queue navigation.
+
+## 2. Polish chart inspection interactions
+
+The new pointer-based inspection, crosshairs, and tooltips are strong improvements.
+
+Address remaining usability issues:
+
+- Prevent tooltips from obscuring adjacent supporting evidence or extending outside the viewport.
+- Intelligently reposition tooltips near chart boundaries.
+- Reduce unnecessary duplication between tooltip content and persistent timestamp readouts.
+- Preserve accessible keyboard inspection and meaningful screen-reader text.
+- Keep legends clearly associated with their corresponding visualizations.
+- Verify candidate-event selection and synchronized power/score interactions.
+
+Consider improving time-range navigation only if it can be accomplished simply using the existing chart architecture. Do not introduce a complicated new visualization framework.
+
+## 3. Polish the synthetic research workspace
+
+Preserve the current Research & demo architecture and all existing synthetic capabilities.
+
+Ensure that synthetic-data provenance remains unambiguous throughout navigation, including event details, detector evaluation, and exported reports.
+
+Inspect the PDF export date preset. If it still defaults to today's date outside the available dataset, use the latest available dataset date as the initial default while preserving custom date selection.
+
+Maintain the distinction between synthetic evaluation results and actual historical model outputs.
+
+## 4. Final consistency pass
+
+Review the rendered application for remaining meaningful issues involving:
+
+- Typography and alignment.
+- Chart legends and controls.
+- Navigation consistency.
+- Empty and unavailable states.
+- Responsive layouts.
+- Light and dark themes.
+- Accessibility.
+- Unnecessary explanatory duplication.
+
+Avoid purely decorative additions. Do not introduce changes solely to satisfy an automated design detector.
+
+## 5. Constraints
+
+Preserve the existing architecture, data contracts, model algorithms, data provenance, review persistence, and GitHub Pages compatibility.
+
+No AI chatbox, LLM integration, new models, live API integration, new dependencies, or major information architecture changes.
+
+Run targeted regression checks for modified functionality and inspect representative rendered results.
+
+Update the development documentation concisely.
+
+Do not commit, push, merge, or deploy.
+
+Complete this focused refinement and report any remaining issues. We will conduct comprehensive final validation separately.
+```
+
+The team approved the shared design and earlier analytical refinement. Codex used installed Impeccable polish guidance, inspected representative views before and after changes, implemented the queue sorting and signed deviation comparison, refined historical hover details, and corrected synthetic report defaults and provenance. See DEVELOPMENT_LOG.md for files, validation and limitations. Associated commit: none.
+
+## 2026-12-01 — Final validation and handoff
+
+### User prompt
+
+```
+We have completed the comprehensive DERCONNECT dashboard redesign and subsequent focused visual and analytical refinement passes.
+
+Continue using the installed $impeccable skill.
+
+We are now entering final validation and preparing the branch for team review. Do not undertake another redesign or introduce new features.
+
+## 1. Comprehensive regression testing
+
+Run the applicable existing regression suites, including:
+
+- JavaScript syntax validation.
+- All pure Node test suites.
+- Python unit tests.
+- Browser regression suites.
+- Committed real Chronos-2 data integration tests.
+- Synthetic data and detector evaluation tests.
+- Navigation and deep-link tests.
+- Meter directory, meter profile, and comparison tests.
+- Event filtering, sorting, investigation, and review persistence tests.
+- Calendar context tests.
+- CSV and historical measurement import tests.
+- PDF export tests.
+- Chart interaction and synchronization tests.
+
+Verify that the earlier strictEqual assertion failure and mobile navigation test race have not recurred.
+
+Distinguish pre-existing issues, environment limitations, and genuine regressions. Resolve confirmed regressions without weakening meaningful assertions.
+
+## 2. Final rendered validation
+
+Inspect the actual dashboard in light and dark themes at representative desktop and mobile viewport sizes.
+
+Verify:
+
+- Overview summary metrics and their filter scopes.
+- Real-data meter sparklines, shared scales, measurement coverage, and statistics.
+- Event log sorting and signed deviation representations.
+- Chart tooltips, crosshairs, timestamp inspection, and synchronization.
+- Individual meter profiles.
+- Individual event investigation and review.
+- Synthetic workspace provenance.
+- Detector evaluation.
+- PDF export default dates and generated reports.
+- CSV validation.
+- Keyboard navigation and visible focus.
+- Empty, loading, and unavailable states.
+
+Perform a final Impeccable design critique and technical audit using the same scoring criteria as the original audit where possible.
+
+Report remaining findings honestly. Only make changes necessary to resolve meaningful defects.
+
+## 3. Data and architecture integrity
+
+Verify that:
+
+- Original data files and model outputs remain unchanged.
+- Anomaly detection algorithms, thresholds, and data contracts remain unchanged.
+- Real and synthetic data remain clearly distinguished.
+- Historical data is never presented as live.
+- No unsupported electrical classifications or diagnoses have been introduced.
+- Existing historical measurement capabilities remain accessible.
+- The dashboard remains compatible with GitHub Pages and its existing static architecture.
+- No unnecessary dependencies have been introduced.
+
+## 4. Prepare for version control
+
+Review the entire working-tree diff, including untracked files.
+
+Identify which files should be committed and which should remain local.
+
+Pay particular attention to:
+
+- Impeccable installation files.
+- Codex and Claude local configurations.
+- Machine-specific settings.
+- Temporary testing artifacts.
+- Generated screenshot collections.
+- Private or sensitive data.
+- Design documentation.
+
+Preserve useful project documentation without unnecessarily bloating the repository.
+
+Do not delete local tooling or screenshots merely because they should not be committed.
+
+## 5. Final documentation
+
+Ensure README.md, PRODUCT.md, DESIGN.md, DEVELOPMENT_LOG.md, AI_USE.md, and the redesign plan accurately describe the implemented dashboard rather than outdated proposals.
+
+Document the meaningful changes, validation results, limitations, and human design decisions.
+
+Provide a concise final handoff summary suitable for sharing with our capstone teammates.
+
+Include:
+
+- Major improvements from the original dashboard.
+- Final information architecture.
+- Major visualization and interaction improvements.
+- Before-and-after Impeccable scores.
+- Test results with exact pass/fail/skip counts.
+- Remaining limitations.
+- Recommended files to commit.
+- Exact proposed Git staging and commit commands.
+
+Do not claim that physical-device testing, cross-browser validation, operator usability testing, or private-data validation occurred unless actually performed.
+
+Do not commit, push, merge, or deploy yet.
+
+Leave the repository ready for final human approval.
+```
+
+Human contribution: previously approved the major architecture, shared design, and analytical refinements. AI contribution: executed the comprehensive applicable regression matrix and rendered checks, ran separate Impeccable assessments, resolved a keyboard defect and test timing issues, and prepared the review records and proposed staging commands. The explicit staging paths exclude local tools, extra captures, and private data. See DEVELOPMENT_LOG.md and docs/DERCONNECT_HANDOFF.md for validation, limits and scope. Associated commit: none.

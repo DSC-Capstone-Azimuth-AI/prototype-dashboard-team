@@ -10,9 +10,6 @@
 
   function render(root) {
     DC.clear(root);
-    const source = el("select", { id: "overview-source", "aria-label": "Overview data source", onchange: evt => { DC.history.session.setSource(evt.target.value); DC.setState({}); document.querySelector('#overview-source')?.focus({preventScroll:true}); } }, el("option", { value: "synthetic", text: "Synthetic Demo" }), el("option", { value: "historical", text: "Real DERCONNECT" }));
-    source.value = DC.history.session.source;
-    root.append(el("label", { class: "overview-source" }, el("span", { text: "Overview data source" }), source));
     if (DC.history.session.source === "historical") { DC.realAnomalies.overview(root); return; }
     const s = DC.state, [t0, t1] = DC.range();
     const events = DC.events();
@@ -21,7 +18,6 @@
     const buildings = DC.scopeBuildings();
 
     root.append(el("div", { class: "section-head" },
-      el("div", { class: "section-eyebrow", text: "Campus health" }),
       el("h2", { id: "h-overview", text: "Overview" }),
       el("p", { text: "See which buildings need attention, then choose an event to investigate." })));
 
@@ -36,12 +32,12 @@
     const aggregate = ui().scopeSeries(mains);
     let peak = 0;
     for (let t = t0; t < t1; t++) peak = Math.max(peak, aggregate.actual(t));
-    root.append(el("div", { class: "kpis" },
-      kpi("Events requiring review", DC.fmt.int(open.length), null, `${high.length} high or critical priority`, "review"),
-      kpi("High / critical events", high.length, null, "Pending events in this scope", "priority"),
-      kpi("Affected buildings", affected.size, null, "Buildings with pending events", "buildings"),
-      kpi("Meter data completeness", meters.length ? DC.fmt.pct(comp, 1) : "Unavailable", null, `${missing} missing / zero · ${stuck} stuck samples`, "completeness")));
-    const reviewAction = el("a", { class: "btn primary action-link", href: "#investigate", text: "Review priority events →", onclick: event => { event.preventDefault(); DC.reviewQueue(); } });
+    const metrics = el("div", { class: "kpis compact-metrics" },
+      kpi("Events requiring review", DC.fmt.int(open.length), null, `${high.length} high or critical priority`),
+      kpi("High / critical events", high.length, null, "Pending events in this scope"),
+      kpi("Affected buildings", affected.size, null, "Buildings with pending events"),
+      kpi("Meter data completeness", meters.length ? DC.fmt.pct(comp, 1) : "Unavailable", null, `${missing} missing / zero · ${stuck} stuck samples`));
+    const reviewAction = el("a", { class: "btn primary action-link", href: DC.sectionHref("investigate"), text: "Review priority events →", onclick: event => { event.preventDefault(); DC.reviewQueue(); } });
 
     const grid = el("div", { class: "grid cols-12" });
     root.append(grid);
@@ -83,7 +79,8 @@
     // ---------- Queue ----------
     const q = ui().card("Prioritized anomaly queue", "Open events ranked by priority (deviation, duration, energy impact)", { span: 12 });
     q.tools.append(reviewAction);
-    grid.prepend(q.card);
+    ts.card.after(q.card);
+    q.body.append(metrics);
     ts.body.prepend(el("p", { class: "demand-summary", text: mains.length ? `${DC.fmt.kwh(DC.sum(mains.map(m => DC.energy(m, t0, t1))))} main-meter use · ${DC.fmt.kw(peak)} simultaneous peak · hourly simulated readings` : "Main-meter demand summary unavailable." }));
 
     // draw charts now that containers are attached
@@ -91,7 +88,7 @@
     const ov = ui().overlays(events.filter((e) => series.meters.some((m) => m.id === e.meter)), series.actual, sel);
     const controls = DC.D.normal_controls.map((c) => ({ start: c.start, end: c.end, label: c.name }));
     DC.charts.timeSeries(chartEl, {
-      t0, t1, height: 300,
+      t0, t1, height: 365, yLabel: "kW", readout: true, readoutStart: t1 - 1, openReadout: showEvents,
       shade: showEvents ? controls : [],
       band: series.single ? [{ lo: series.lo, hi: series.hi, color: DC.css("--band") }, { lo: series.lo80, hi: series.hi80, color: DC.css("--band-inner") }] : [],
       series: [
@@ -107,7 +104,7 @@
         const rows = [
           { color: DC.css("--actual"), value: DC.fmt.kw(a), label: "measured" },
           { color: DC.css("--expected"), kind: "dash", value: DC.fmt.kw(e), label: "expected" },
-          { value: e == null ? "—" : DC.fmt.signed(a - e, " kW"), label: "deviation" },
+          { value: a == null || e == null ? "Unavailable" : DC.fmt.signed(a - e, " kW"), label: "deviation" },
         ];
         if (series.single) rows.push({ color: DC.css("--band-inner"), kind: "box", value: `${DC.fmt.one(series.lo(t))}–${DC.fmt.one(series.hi(t))}`, label: "98% band" });
         const ctrl = DC.D.normal_controls.find((c) => t >= c.start && t < c.end);
@@ -145,6 +142,7 @@
     const byCell = {};
     for (const e of events) for (let d = Math.floor(e.start / 24); d <= Math.floor((e.end - 1) / 24); d++) (byCell[e.meter + ":" + d] = byCell[e.meter + ":" + d] || []).push(e);
     DC.charts.heatmap(hmEl, {
+      touchCells: true,
       rows, cols, groupBy: "group", labelW: 118, cellH: 20,
       cell: (r, c) => {
         const list = byCell[r.id + ":" + c.d] || [];
@@ -155,7 +153,7 @@
         const top = list.slice().sort((a, b) => b.priority - a.priority)[0];
         return {
           fill: DC.sevColor(top.severity), selected: list.some((e) => e.id === sel), mark: list.length > 1 ? String(list.length) : "",
-          markColor: top.severity === "medium" ? "#0b0b0b" : "#ffffff",
+          markColor: top.severity === "critical" || (top.severity === "low" && document.documentElement.dataset.theme === "dark") ? "#ffffff" : "#0b0b0b",
           tooltip: { title: `${r.id} · ${c.label}`, rows: list.map((e) => ({ glyph: e.type, value: e.id, label: `${DC.typeById[e.type].label} · ${DC.sevById[e.severity].label}` })), note: "Click to open the top event" },
           top,
         };
@@ -168,10 +166,10 @@
     grid.append(breakdown.card);
     for (const b of buildings) {
       const m = DC.mainMeter(b.id);
-      breakdown.body.append(el("a", { class: "building-summary", href: "#buildings/" + b.id }, el("span", { text: b.name }), el("b", { text: m ? DC.fmt.kwh(DC.energy(m, t0, t1)) : "No measurements" })));
+      breakdown.body.append(el("a", { class: "building-summary", href: DC.sectionHref("buildings", b.id) }, el("span", { text: b.name }), el("b", { text: m ? DC.fmt.kwh(DC.energy(m, t0, t1)) : "No measurements" })));
     }
     // queue
-    const queue = DC.sortEvents(open, "priority").slice(0, 5);
+    const queue = DC.sortEvents(open).slice(0, 5);
     if (!queue.length) q.body.append(el("div", { class: "empty", text: "No open events in the current filters." }));
     else {
       const tbody = el("tbody");

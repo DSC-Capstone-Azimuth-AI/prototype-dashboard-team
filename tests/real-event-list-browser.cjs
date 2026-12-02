@@ -14,27 +14,63 @@ const real = process.env.CHRONOS_REAL === '1';
     await page.emulateMedia({ reducedMotion: 'reduce' });
     if (!real) for (const [key, file] of Object.entries(fixture.files)) await page.route('**/' + file, route => route.fulfill({ contentType: 'text/csv', body: fixture.bundle()[key] }));
     await page.goto(base + '/#overview');
-    await page.locator('#overview-source').selectOption('historical');
-    await page.locator('#real-overview-chart svg').first().waitFor();
+    await page.locator('#overview-primary-power svg').first().waitFor();
     await page.locator('.tabs a[data-section="investigate"]').click();
     const table = page.locator('#real-investigate-log-table');
     await table.waitFor();
-    assert.deepEqual(await table.locator('th').allTextContents(), ['Start', 'Duration', 'Peak detector score', 'Direction', 'Action']);
-    assert.match(await page.locator('#real-event-score-help').textContent(), /exported normalized.*not severity, probability or a kW deviation/);
-    assert.match(await table.locator('th').nth(2).getAttribute('title'), /normalized.*not severity/);
+    assert.deepEqual(await table.locator('th').allTextContents(), ['Meter', 'Start', 'Duration', 'Power difference at score peak (kW)', 'Status', 'Action']);
+    assert.match(await page.locator('#real-event-usage-help').textContent(), /observed minus expected power.*±[\d,]+ kW scale/);
+    assert.match(await table.getByRole('columnheader', { name: /Power difference/ }).getAttribute('title'), /Actual minus expected power/);
     assert.equal(await page.locator('#real-operator-review').count(), 0);
-    const initial = await page.evaluate(() => DC.chronos2.session.scope().events.map(e => ({ id: e.id, meter: e.meter, score: e.score })));
+    const initial = await page.evaluate(() => DC.chronos2.session.scope().events.map(e => ({
+      id: e.id, meter: e.meter, start: e.start, duration: e.duration, delta: e.actual - e.expected,
+      difference: DC.chronosBuildings.usageLabel(e),
+    })));
+    const rowIds = () => table.locator('tbody tr').evaluateAll(nodes => nodes.map(n => n.dataset.eventId));
+    const sort = page.locator('#real-investigate-sort');
+    for (const [key, compare] of [['oldest', (a, b) => a.start - b.start],
+      ['duration', (a, b) => b.duration - a.duration], ['deviation', (a, b) => Math.abs(b.delta) - Math.abs(a.delta)]]) {
+      await sort.focus();
+      await sort.selectOption(key);
+      const expected = initial.slice().sort(compare).map(e => e.id);
+      assert.deepEqual(await rowIds(), expected);
+      assert.equal(await sort.evaluate(node => node === document.activeElement), true);
+      if (key === 'deviation') {
+        const ordered = table.locator('tbody tr');
+        await ordered.first().getByRole('button').click();
+        await page.locator('#real-event-chart svg').waitFor();
+        await page.getByRole('button', { name: 'Next', exact: true }).click();
+        await page.waitForFunction(id => document.querySelector('#real-event-detail .ids')?.textContent === id, expected[1]);
+        await page.getByRole('link', { name: /Back to candidate events/ }).click();
+        await table.waitFor();
+        assert.deepEqual(await rowIds(), expected);
+      }
+    }
+    await sort.selectOption('review');
+    assert.deepEqual(await rowIds(), initial.map(e => e.id), 'identical statuses retain newest-first order');
+    assert(await page.evaluate(id => {
+      const session = DC.chronos2.session;
+      const draft = DC.realReview.open(session.bundle.reviewIdentity, session.event(id));
+      DC.realReview.update(draft, { status: 'follow_up' });
+      return DC.realReview.save(draft);
+    }, initial.at(-1).id));
+    await sort.selectOption('newest');
+    await sort.selectOption('review');
+    assert.equal((await rowIds())[0], initial.at(-1).id, 'saved Follow-up needed sorts ahead of Not reviewed');
+    await sort.selectOption('newest');
     assert.equal(await table.locator('tbody tr').count(), initial.length);
     const first = initial[0], row = table.locator('tr[data-event-id="' + first.id + '"]');
     const formatted = await row.locator('td').allTextContents();
     const timestamp = await row.locator('time').textContent();
-    assert.equal(await row.locator('td').nth(2).textContent(), await page.evaluate(v => DC.ui.rawNumber(v), first.score));
+    assert.equal(await row.locator('.queue-meter').textContent(), first.meter);
+    assert.equal(Number(await row.locator('[data-score-peak-delta]').getAttribute('data-score-peak-delta')), first.delta);
+    assert(await row.locator(first.delta < 0 ? '.deviation-bar.below' : '.deviation-bar.above').count());
     assert.equal(await row.locator('a').getAttribute('href'), '#investigate/' + encodeURIComponent('real:' + first.id));
     await page.evaluate(() => { const open = DC.chronos2.session.open; window.opens = 0; DC.chronos2.session.open = (...args) => { window.opens++; return open(...args); }; });
     for (const entry of ['link', 'row', 'inspect', 'enter', 'space', 'button-enter']) {
       await page.evaluate(() => { window.opens = 0; });
       if (entry === 'link') await row.locator('a').click();
-      else if (entry === 'row') await row.locator('td').nth(1).click();
+      else if (entry === 'row') await row.locator('.queue-meter').click();
       else if (entry === 'inspect') await row.getByRole('button').click();
       else if (entry === 'button-enter') { await row.getByRole('button').focus(); await page.keyboard.press('Enter'); }
       else { await row.focus(); await page.keyboard.press(entry === 'enter' ? 'Enter' : 'Space'); }
@@ -57,7 +93,10 @@ const real = process.env.CHRONOS_REAL === '1';
     const building = page.locator('#chronos-event-list'); await building.waitFor();
     const buildingRow = building.locator('tr[data-event-id="' + first.id + '"]');
     assert.equal(await buildingRow.locator('time').textContent(), timestamp);
-    assert.deepEqual((await buildingRow.locator('td').allTextContents()).slice(2, 5), formatted.slice(1, 4));
+    const profileCells = await buildingRow.locator('td').allTextContents();
+    assert.equal(profileCells[1], formatted[2]);
+    assert.equal(profileCells[2], first.difference);
+    assert.equal(profileCells[3], formatted[4]);
     assert.deepEqual(await building.locator('..').evaluate(n => ({ className: n.className, maxHeight: getComputedStyle(n).maxHeight })), style);
     await page.goBack(); await table.waitFor();
     // Shared filters drive this list; date range deliberately contains the event's start day.
@@ -86,6 +125,6 @@ const real = process.env.CHRONOS_REAL === '1';
     await page.locator('#f-to').fill('2099-01-02'); await page.locator('#f-to').dispatchEvent('change');
     assert.equal(await table.count(), 0); assert.match(await page.locator('#real-investigate-log').textContent(), /No grouped candidate events/);
     assert.deepEqual(errors, []);
-    console.log('PASS shared Buildings table formatting, normalized score, exact single navigation, keyboard, filters/history/reload, empty scope, themes and mobile (' + (real ? 'committed export' : 'fixture') + ').');
+    console.log('PASS shared Buildings table formatting, score-peak power difference, exact single navigation, keyboard, filters/history/reload, empty scope, themes and mobile (' + (real ? 'committed export' : 'fixture') + ').');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

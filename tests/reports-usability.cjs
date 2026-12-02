@@ -14,6 +14,8 @@ const fs = require('node:fs');
   const dir = process.env.REPORT_QA_DIR || process.env.TEMP + '/derconnect-report-usability'; fs.mkdirSync(dir, { recursive: true });
   try {
     await page.goto((process.env.DASHBOARD_URL || 'http://127.0.0.1:8001') + '/#export');
+    assert.equal(await value('preset'), 'latest-1');
+    assert(await page.locator('#report-download').isEnabled());
     const help = page.locator('#report-help'), summary = help.locator('summary').first();
     assert.equal(await help.getAttribute('open'), null);
     const initial = await page.locator('.report-controls').innerText();
@@ -24,7 +26,7 @@ const fs = require('node:fs');
     await summary.click(); assert(await help.evaluate(e => e.open));
     const end = await page.evaluate(() => DC.reports.iso(DC.META.n - 1).slice(0, 10));
     assert((await help.textContent()).includes(end));
-    await latest.click(); assert.equal(await value('preset'), 'latest-1');
+    await choose('preset', '1'); await latest.click(); assert.equal(await value('preset'), 'latest-1');
     assert.match(await page.locator('#report-preset option:checked').textContent(), /Latest 1 day/);
     assert((await page.locator('#report-date-scope').textContent()).includes(end));
     assert((await page.locator('#report-scope-summary').textContent()).includes(end));

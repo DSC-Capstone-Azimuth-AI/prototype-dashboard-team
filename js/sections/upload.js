@@ -205,10 +205,9 @@
   function render(root) {
     DC.clear(root);
     root.append(el("div", { class: "section-head" },
-      el("div", { class: "section-eyebrow", text: "Real-data preparation" }),
       el("h2", { id: "h-upload", text: "CSV Upload" }),
-      el("p", { text: "Check a meter file before it is connected to the dashboard. The file is read in this browser, is not sent anywhere, and is cleared when the page reloads. It never changes the simulated dataset or runs through a detector." })));
-    const picker = ui().card("Choose a meter file", "Provisional checkpoint format, not the final DERCONNECT data contract");
+      el("p", { text: "Check a meter CSV locally. Reload clears the readings." })));
+    const picker = ui().card("Choose a meter file", "Provisional CSV format · Uploads stay outside anomaly detection");
     picker.body.append(
       el("div", { class: "upload-picker" },
         el("input", { type: "file", id: "csv-file", accept: ".csv,text/csv", onchange: event => { if (event.target.files[0]) load(event.target.files[0]); } }),

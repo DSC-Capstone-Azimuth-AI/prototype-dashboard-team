@@ -94,7 +94,7 @@ const base = process.env.DASHBOARD_URL || 'http://127.0.0.1:8000';
     assert.equal(await page.getByLabel('Investigation notes').inputValue(), 'Draft while comparing peers.');
     assert.equal(await page.getByRole('button', { name: 'Deviation (kW)', exact: true }).getAttribute('aria-pressed'), 'true');
     await shot('deviation-desktop');
-    await page.locator('.comparison-events a[href="#investigate/CR-031"]').click();
+    await page.locator('.comparison-events a[href="#research/investigate/CR-031"]').click();
     await page.waitForFunction(() => DC.state.selected === 'CR-031');
     await page.reload(); await page.waitForSelector('#comparison-launch');
     assert.equal(await page.evaluate(() => DC.state.selected), 'CR-031');

@@ -268,36 +268,39 @@
   function renderDemo(root) {
     DC.clear(root);
     const id = DC.state.profile, b = DC.buildingById[id], [t0, t1] = DC.range();
-    const heading = el("div", { class: "section-head" }, el("div", { class: "section-eyebrow", text: b ? "Building profile" : "Location analysis" }), el("h2", { id: "h-buildings", text: b ? b.name : "Buildings" }), el("p", { text: b ? `${b.subgrid} · ${b.profile} simulated profile · ${b.id}` : "Find a building, check its electricity profile and review associated events." }));
+    const heading = el("div", { class: "section-head" }, el("h2", { id: "h-buildings", text: b ? b.name : "Buildings" }), el("p", { text: b ? `${b.subgrid} · ${b.profile} simulated profile · ${b.id}` : "Find a building, check its electricity profile and review associated events." }));
     root.append(heading);
     if (b) root.append(el("p", { class: "muted" }, "Verified UCSD demonstration name · DERCONNECT coverage: " + (b.derconnect_coverage || "Not verified") + ". All profiles and meter relationships are simulated. ", b.name_source ? el("a", { href: b.name_source, target: "_blank", rel: "noopener", text: "Official building-name source" }) : "Name source unavailable."));
     const eventsFor = (bid) => DC.allEvents().filter(e => e.building === bid && e.start < t1 && t0 < e.end);
     if (!b) {
-      const list = el("div", { class: "building-directory" });
+      const list = el("tbody");
+      const table = el("table", { class: "asset-table", "aria-label": "Simulated building directory" },
+        el("thead", {}, el("tr", {}, ["Building", "Simulated main use", "Open events", "Coverage"].map(text => el("th", { text, scope: "col" })))), list);
       const search = el("input", { type: "search", placeholder: "Search buildings…", "aria-label": "Search buildings" });
       const draw = () => {
         DC.clear(list);
         for (const building of DC.D.buildings.filter(x => x.name.toLowerCase().includes(search.value.toLowerCase()))) {
-          const meters = DC.D.meters.filter(m => m.building === building.id), main = DC.mainMeter(building.id), events = eventsFor(building.id), pending = DC.sortEvents(events.filter(DC.isOpen), "priority");
-          list.append(ui().buildingCard({ eyebrow: building.subgrid + " · " + building.id, name: building.name,
-            href: "#buildings/" + building.id, value: pending.length, label: "events requiring review",
-            status: pending.length ? DC.sevBadge(pending[0].severity) : el("span", { class: "muted", text: meters.length ? "No pending events in this period" : "Status unavailable" }),
-            measurement: main && main.actual.slice(t0, t1).some(Number.isFinite) ? `${DC.fmt.kwh(DC.energy(main, t0, t1))} · ${events.length} detected events` : "No simulated measurements",
-            completeness: `${meters.length} simulated meters · ${meters.length ? DC.fmt.pct(DC.completeness(meters, t0, t1), 1) + " data completeness" : "Completeness unavailable"}`,
-            action: "Open building profile →" }));
+          const meters = DC.D.meters.filter(m => m.building === building.id), main = DC.mainMeter(building.id);
+          const events = eventsFor(building.id), pending = DC.sortEvents(events.filter(DC.isOpen), "priority");
+          list.append(el("tr", { "data-demo-building": building.id },
+            el("th", { scope: "row" }, el("a", { href: DC.sectionHref("buildings", building.id), text: building.name }),
+              el("div", { class: "muted", text: building.subgrid + " · " + building.id })),
+            el("td", { text: main && main.actual.slice(t0, t1).some(Number.isFinite) ? DC.fmt.kwh(DC.energy(main, t0, t1)) : "Unavailable" }),
+            el("td", {}, el("div", { text: pending.length + " open / " + events.length + " detected" }), pending[0] ? DC.sevBadge(pending[0].severity) : null),
+            el("td", { text: meters.length ? DC.fmt.pct(DC.completeness(meters, t0, t1), 1) + " · " + meters.length + " meters" : "Unavailable" })));
         }
-        if (!list.children.length) list.append(el("p", { class: "empty", text: "No buildings match your search." }));
+        if (!list.children.length) list.append(el("tr", {}, el("td", { colspan: 4, class: "empty", text: "No buildings match your search." })));
       };
       search.value = buildingSearch;
       search.addEventListener("input", () => { buildingSearch = search.value; draw(); });
-      root.append(search, list);
+      root.append(search, el("div", { class: "table-wrap" }, table));
       const research = el("details", { class: "disclosure", open: researchOpen }, el("summary", { text: "Advanced building & sub-grid analysis" }), el("div"));
       research.addEventListener("toggle", () => { if (!research.isConnected) return; researchOpen = research.open; if (research.open && !research.lastChild.children.length) renderResearch(research.lastChild); });
       root.append(research); draw();
       if (researchOpen) renderResearch(research.lastChild);
       return;
     }
-    root.prepend(el("nav", { class: "breadcrumbs", "aria-label": "Breadcrumbs" }, el("a", { href: "#buildings", text: "← All buildings" })));
+    root.prepend(el("nav", { class: "breadcrumbs", "aria-label": "Breadcrumbs" }, el("a", { href: DC.sectionHref("buildings"), text: "← All buildings" })));
     const meters = DC.D.meters.filter(m => m.building === id), main = DC.mainMeter(id), events = eventsFor(id);
     if (!meters.length || !main || !main.actual.slice(t0, t1).some(Number.isFinite)) { root.append(el("div", { class: "empty", text: "No simulated main-meter measurements available. Consumption and operating status cannot be assessed." })); return; }
     const stats = el("div", { class: "kpis" });
@@ -307,10 +310,10 @@
     const recent = ui().card("Building anomalies", `${events.length} detected events · ${pending.length} requiring review · selected period`);
     recent.card.id = "building-anomalies";
     const ranked = DC.sortEvents(events, "priority").sort((a, b) => Number(DC.isOpen(b)) - Number(DC.isOpen(a)));
-    for (const e of ranked.slice(0, 6)) recent.body.append(el("a", { class: "building-summary", href: "#investigate/" + e.id }, el("span", { text: `${e.id} · ${DC.CATEGORY_LABEL[e.category]} · ${DC.time.short(e.start)}` }), DC.sevBadge(e.severity), DC.statusPill(DC.eventStatus(e))));
+    for (const e of ranked.slice(0, 6)) recent.body.append(el("a", { class: "building-summary", href: DC.sectionHref("investigate", e.id) }, el("span", { text: `${e.id} · ${DC.CATEGORY_LABEL[e.category]} · ${DC.time.short(e.start)}` }), DC.sevBadge(e.severity), DC.statusPill(DC.eventStatus(e))));
     if (!events.length) recent.body.append(el("p", { class: "empty", text: "No detected events for this building in the selected period. This does not establish normal operation." }));
     recent.body.append(el("p", { class: "card-foot", text: "Pending events appear first, ranked by operational priority. Open a record for measurements, context and related-meter comparison." }));
-    recent.tools.append(el("a", { class: "btn action-link", href: "#investigate", text: "Review all building events →", onclick: event => { event.preventDefault(); DC.reviewBuildingEvents(id); } }));
+    recent.tools.append(el("a", { class: "btn action-link", href: DC.sectionHref("investigate"), text: "Review all building events →", onclick: event => { event.preventDefault(); DC.reviewBuildingEvents(id); } }));
     root.append(recent.card);
     const chart = ui().card("Actual vs. expected electricity demand", `${main.id} · ${DC.det().label} · kW · hourly simulated measurements`);
     chart.card.id = "building-demand";
@@ -327,29 +330,25 @@
 
   function render(root) {
     const controls = el('div', { class: 'buildings-controls', id: 'buildings-controls', role: 'region', 'aria-label': 'Buildings controls' });
-    const source = ui().segmented([['synthetic', 'Prototype Data'], ['historical', 'Real DERCONNECT']], DC.history.session.source, value => {
-      DC.history.session.setSource(value);
-      if (DC.realBuildings.isRoute(DC.state.routeId)) DC.navigate('buildings'); else DC.setState({});
-    }, 'Buildings data source');
-    source.id = 'buildings-source'; controls.append(source);
-    if (DC.history.session.source === 'historical') DC.realBuildings.controls(controls);
-    else {
-      const dates = el('div', { class: 'buildings-date-range' });
-      for (const [label, key, value] of [['From', 'from', DC.time.isoDate(DC.state.t0)], ['To', 'to', DC.time.isoDate(DC.state.t1 - 1)]]) {
-        dates.append(el('label', { class: 'filter' }, el('span', { text: label }), el('input', {
-          type: 'date', id: 'buildings-prototype-' + key, value, min: DC.time.isoDate(0), max: DC.time.isoDate(DC.META.n - 1),
-          onchange: () => {
-            // Delegate to the existing date filter, including its bounds/clamping policy.
-            DC.$('#f-from').value = DC.$('#buildings-prototype-from').value;
-            DC.$('#f-to').value = DC.$('#buildings-prototype-to').value;
-            DC.$('#f-from').dispatchEvent(new Event('change', { bubbles: true }));
-          },
-        })));
-      }
-      controls.append(dates);
+    if (DC.history.session.source === 'historical') {
+      DC.clear(root);
+      DC.realBuildings.render(root);
+      return;
     }
-    if (DC.history.session.source === 'historical') { DC.clear(root); DC.realBuildings.render(root); }
-    else renderDemo(root);
+    const dates = el('div', { class: 'buildings-date-range' });
+    for (const [label, key, value] of [['From', 'from', DC.time.isoDate(DC.state.t0)], ['To', 'to', DC.time.isoDate(DC.state.t1 - 1)]]) {
+      dates.append(el('label', { class: 'filter' }, el('span', { text: label }), el('input', {
+        type: 'date', id: 'buildings-prototype-' + key, value, min: DC.time.isoDate(0), max: DC.time.isoDate(DC.META.n - 1),
+        onchange: () => {
+          // Delegate to the existing date filter, including its bounds/clamping policy.
+          DC.$('#f-from').value = DC.$('#buildings-prototype-from').value;
+          DC.$('#f-to').value = DC.$('#buildings-prototype-to').value;
+          DC.$('#f-from').dispatchEvent(new Event('change', { bubbles: true }));
+        },
+      })));
+    }
+    controls.append(dates);
+    renderDemo(root);
     root.querySelector('.section-head').after(controls);
   }
   DC.sections.buildings = { render };

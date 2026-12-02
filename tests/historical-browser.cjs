@@ -26,9 +26,8 @@ const payload = fs.readFileSync(fixture, 'utf8'), base = process.env.DASHBOARD_U
     await page.locator('#history-file').setInputFiles(fixture);
     await page.waitForSelector('#history-chart svg');
     assert.match(await page.locator('#history-kind').innerText(), /Synthetic test fixture/);
-    assert.match(await page.getByLabel('Meter / facility').innerText(), /E2451.*Instructional/);
-    assert.match(await page.getByLabel('Channel', { exact: true }).innerText(), /Active_Power_A.*kW/);
-    assert(await page.getByLabel('Resolution', { exact: true }).isDisabled());
+    assert.equal(await page.inputValue('#history-product'), 'E2451/Active_Power_A');
+    assert.match(await page.locator('#sec-historical .signal-period').textContent(), /E2451.*Active_Power_A.*15 min.*kW/);
     assert.equal(await page.locator('[data-history-fact="Usable / unavailable intervals"]').innerText(), '187 / 5');
     assert.equal(await page.locator('#history-chart [data-history-gap]').count(), 4);
     assert.equal(await page.locator('#history-chart [data-history-line]').getAttribute('d').then(d => (d.match(/M/g) || []).length), 5);
@@ -38,10 +37,14 @@ const payload = fs.readFileSync(fixture, 'utf8'), base = process.env.DASHBOARD_U
     const text = await page.locator('#sec-historical').innerText();
     for (const forbidden of ['Precision', 'Recall', 'F1', 'CR-030', 'Ground truth', 'Confirmed fault']) assert(!text.includes(forbidden));
     assert.equal(await page.locator('#sec-historical svg').evaluateAll(nodes => nodes.flatMap(n => [...n.querySelectorAll('*')]).filter(n => [...n.attributes].some(a => /NaN|Infinity/.test(a.value))).length), 0);
-    await page.locator('#history-chart svg').scrollIntoViewIfNeeded();
-    const chart = await page.locator('#history-chart svg').boundingBox();
-    await page.mouse.move(chart.x + chart.width * 0.5, chart.y + 100);
-    assert.match(await page.locator('.tooltip').innerText(), /Valid \/ expected slots/);
+    const hit = page.locator('#history-chart svg .hit');
+    await hit.scrollIntoViewIfNeeded();
+    // The scroll listener dismisses tooltips. Move the pointer once scrolling settles.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await hit.hover();
+    const tooltip = page.getByRole('tooltip');
+    await tooltip.waitFor();
+    assert.match(await tooltip.innerText(), /Valid \/ expected slots/);
     await page.locator('#history-from').fill('2026-01-02'); await page.locator('#history-from').dispatchEvent('change');
     await page.waitForFunction(() => document.querySelector('[data-history-fact="Usable / unavailable intervals"]')?.textContent === '96 / 0');
     await page.locator('#history-to').fill('2026-01-01'); await page.locator('#history-to').dispatchEvent('change');
@@ -57,7 +60,7 @@ const payload = fs.readFileSync(fixture, 'utf8'), base = process.env.DASHBOARD_U
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
     if (process.env.SCREENSHOT_DIR) await page.screenshot({ path: path.join(process.env.SCREENSHOT_DIR, 'historical-mobile.png'), fullPage: true });
     await go('overview'); await page.waitForSelector('#sec-overview svg');
-    assert(await page.locator('#data-banner').isVisible());
+    assert(await page.locator('#data-banner').isHidden());
     await go('historical'); await page.waitForSelector('#history-chart svg');
     await page.goBack(); await page.waitForSelector('#sec-overview.active');
     await page.goForward(); await page.waitForSelector('#history-chart svg');
@@ -65,7 +68,7 @@ const payload = fs.readFileSync(fixture, 'utf8'), base = process.env.DASHBOARD_U
     await page.reload(); await page.waitForSelector('#history-unconfigured'); // File is never persisted.
     assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
     const invalid = JSON.parse(payload); invalid.schema_version = '9.0';
-    const upload = async value => { await page.locator('#history-clear').click(); await page.locator('#history-file').setInputFiles({ name: 'synthetic-export.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(value)) }); };
+    const upload = async value => { if (await page.locator('#history-clear').isEnabled()) await page.locator('#history-clear').click(); await page.locator('#history-file').setInputFiles({ name: 'synthetic-export.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(value)) }); };
     await upload(invalid); await page.waitForSelector('#history-error');
     assert.match(await page.locator('#history-error').innerText(), /unsupported schema/);
     await page.locator('#history-file').setInputFiles({ name: 'malformed.json', mimeType: 'application/json', buffer: Buffer.from('not JSON') });

@@ -13,8 +13,9 @@ const shots = process.env.SCREENSHOT_DIR;
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   const route = async hash => {
-    await page.evaluate(h => { location.hash = h; }, hash);
-    await page.waitForFunction(h => location.hash === '#' + h && DC.state.section === h.split('/')[0] &&
+    const destination = hash === "models" ? hash : "research/" + hash;
+    await page.evaluate(h => { location.hash = h; }, destination);
+    await page.waitForFunction(h => DC.state.section === h.split('/')[0] &&
       DC.state.routeId === (h.split('/')[1] || null) && document.querySelector('.section.active')?.id === 'sec-' + h.split('/')[0] &&
       !document.querySelector('#main-content').hasAttribute('aria-busy'), hash);
   };
@@ -24,7 +25,7 @@ const shots = process.env.SCREENSHOT_DIR;
     assert.equal(bad, 0, 'SVG geometry is finite');
   };
   try {
-    await page.goto(base);
+    await page.goto(base + "/#research");
     await page.waitForSelector('#sec-overview svg');
     assert.equal(await page.locator('#sec-overview .kpi').count(), 4);
     await screenshot('overview');
@@ -42,7 +43,7 @@ const shots = process.env.SCREENSHOT_DIR;
     await page.locator('#sec-overview tbody tr').first().focus();
     await page.keyboard.press('Enter');
     await page.waitForSelector('#event-detail');
-    assert.match(await page.evaluate(() => location.hash), /^#investigate\//);
+    assert.match(await page.evaluate(() => location.hash), /^#research\/investigate\//);
     assert.equal(await page.locator('#sec-investigate tr[data-id]').count(), 0);
     await page.getByRole('link', { name: 'Back to anomaly list' }).click();
     await page.waitForSelector('#sec-investigate tr[data-id]');
@@ -63,19 +64,19 @@ const shots = process.env.SCREENSHOT_DIR;
     assert.equal(await page.locator('#f-building').inputValue(), 'all');
     // Building directory, search, dedicated profile, associated event and building link.
     await route('buildings');
-    assert.equal(await page.locator('.building-card').count(), 8);
+    assert.equal(await page.locator('[data-demo-building]').count(), 8);
     await screenshot('buildings');
     await page.getByRole('searchbox').fill('not-a-building');
     await page.getByText('No buildings match your search.').waitFor();
     await page.getByRole('searchbox').fill('Geisel Library');
-    assert.equal(await page.locator('.building-card').count(), 1);
-    await page.getByRole('link', { name: 'Open building profile' }).click();
+    assert.equal(await page.locator('[data-demo-building]').count(), 1);
+    await page.getByRole('link', { name: 'Geisel Library' }).click();
     await page.waitForSelector('#sec-buildings svg');
     assert.equal(await page.evaluate(() => DC.state.profile), 'LIB');
     await screenshot('building-profile');
     await page.reload(); await page.waitForSelector('#sec-buildings svg');
     assert.equal(await page.locator('#h-buildings').innerText(), 'Geisel Library');
-    await page.locator('#sec-buildings a[href^="#investigate/"]').first().click();
+    await page.locator('#sec-buildings a[href^="#research/investigate/"]').first().click();
     await page.waitForSelector('#event-detail');
     assert.equal(await page.evaluate(() => DC.eventById(DC.state.selected).building), 'LIB');
     await page.getByRole('link', { name: 'View Geisel Library' }).click();
@@ -83,7 +84,7 @@ const shots = process.env.SCREENSHOT_DIR;
     // Known peak timestamp regression; review and notes persistence.
     await route('investigate/CR-030');
     await page.locator('.skip-link').focus(); await page.keyboard.press('Enter');
-    assert.equal(await page.evaluate(() => location.hash), '#investigate/CR-030');
+    assert.equal(await page.evaluate(() => location.hash), '#research/investigate/CR-030');
     assert.equal(await page.locator('#filters').isVisible(), false);
     assert.equal(await page.locator('.summary-facts .fact').count(), 4);
     const expectedStamp = await page.evaluate(() => {
