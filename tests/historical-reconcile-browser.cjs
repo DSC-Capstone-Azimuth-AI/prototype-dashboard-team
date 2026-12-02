@@ -19,9 +19,9 @@ assert.equal(report.validation,'PASS');assert.equal(report.export_sha256,crypto.
   assert.equal(actual.profile.available,report.profile.available);
   const fact=label=>page.locator(`[data-history-fact="${label}"]`).innerText();
   assert.equal(await fact('Usable / unavailable intervals'),`${report.summary.usable} / ${report.summary.unavailable}`);
-  const formatted=await page.evaluate(s=>({mean:DC.fmt.kw(s.mean),peak:DC.fmt.kw(s.peak),coverage:DC.fmt.pct(s.coverage,1)}),report.summary);
+  const formatted=await page.evaluate(s=>({mean:DC.fmt.kw(s.mean),peak:DC.fmt.kw(s.peak),coverage:DC.fmt.pct(s.coverage,4)+` (${s.valid}/${s.expected} slots)`}),report.summary);
   assert.equal(await fact('Mean observed power'),formatted.mean);assert.equal(await fact('Maximum observed sample in usable bins'),formatted.peak);assert.equal(await fact('Valid-slot coverage'),formatted.coverage);
-  assert.match(await page.getByLabel('Meter / facility').innerText(),/E2451/);assert.match(await page.getByLabel('Channel',{exact:true}).innerText(),/Active_Power_A.*kW/);
+  assert.equal(await page.locator('#history-product').inputValue(),data.meter_id+'/'+data.channel);assert.match(await page.locator('#sec-historical .signal-period').innerText(),/Active_Power_.*kW/);
   assert.match(await page.locator('#history-kind').innerText(),data.measurement_kind==='synthetic_fixture'?/Synthetic test fixture/:/DERConnect historical measurements/);
   assert.equal(await page.locator('[data-history-point]').count(),report.summary.usable);
   assert.equal(await page.locator('[data-history-hour]').count(),report.profile.available?report.profile.hours.filter(h=>h.mean!==null).length:0);

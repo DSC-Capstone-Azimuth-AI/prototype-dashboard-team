@@ -27,7 +27,7 @@
     contextualFilters();
     const scope = S.scope();
     $('#filter-summary').textContent = S.status === 'ready' ?
-      `Overview / event list scope · ${scope.events.length} grouped candidates · ${S.state.meter === 'all' ? 'All meters' : S.state.meter} · ${S.state.from || 'loaded start'} through ${S.state.to || 'loaded end'} (inclusive campus dates) · America/Los_Angeles` :
+      `${scope.events.length} candidates · ${S.state.meter === 'all' ? 'All meters' : S.state.meter} · ${S.state.range === 'all' ? 'All loaded dates' : (S.state.from || 'Loaded start') + ' to ' + (S.state.to || 'loaded end')} · Campus time` :
       'Real event list filters · model results ' + (S.status === 'loading' ? 'loading…' : 'unavailable');
   }
   function buildFilters() {
@@ -117,89 +117,66 @@
   }
 
   // ---------- routing ----------
-  const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
-  const reducedMotion = () => motionPreference.matches;
-  let sectionScrollPending = null;
-  const tabPressAnimations = new WeakMap();
-  let arrivalAnimation = null;
-  function syncNavigationIndicator(animate = true) {
-    const nav = $(".tabs"), active = nav.querySelector('[aria-current="page"]'), indicator = $("#nav-indicator");
-    if (!active) return;
-    const immediate = !animate || reducedMotion() || !nav.classList.contains("indicator-ready");
-    if (immediate) indicator.style.transition = "none";
-    indicator.hidden = false;
-    indicator.style.width = active.offsetWidth + "px";
-    indicator.style.height = active.offsetHeight + "px";
-    indicator.style.transform = `translate(${active.offsetLeft}px, ${active.offsetTop}px)`;
-    nav.classList.add("indicator-ready");
-    if (immediate) requestAnimationFrame(() => { indicator.style.transition = ""; });
+  const menu = $("#workspace-menu");
+  const nav = $("#workspace-nav");
+  function setMenu(open) {
+    menu.setAttribute("aria-expanded", String(open));
+    nav.classList.toggle("open", open);
   }
-  function scrollToSelectedSection() {
-    if (sectionScrollPending !== DC.state.section || DC.state.routeId) return;
-    sectionScrollPending = null;
-    const section = $("#sec-" + DC.state.section), header = $(".app-header");
-    const filters = $("#filters"), landing = filters.hidden ? section : filters;
-    const inset = getComputedStyle(header).position === "sticky" ? header.getBoundingClientRect().height : 0;
-    const top = Math.max(0, window.scrollY + landing.getBoundingClientRect().top - inset - 16);
-    window.scrollTo({ top, behavior: reducedMotion() ? "instant" : "smooth" });
-    $("#main-content").focus({ preventScroll: true });
-    arrivalAnimation?.cancel();
-    if (!reducedMotion() && typeof section.animate === "function") {
-      const head = section.querySelector(".section-head");
-      if (head) arrivalAnimation = head.animate(
-        [{ backgroundColor: DC.css("--accent-wash"), boxShadow: `0 0 0 8px ${DC.css("--accent-wash")}` }, { backgroundColor: "transparent", boxShadow: "0 0 0 8px transparent" }],
-        { duration: 650, easing: "ease-out" });
+  menu.addEventListener("click", () => setMenu(menu.getAttribute("aria-expanded") !== "true"));
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && menu.getAttribute("aria-expanded") === "true") {
+      setMenu(false);
+      menu.focus();
     }
+  });
+  nav.addEventListener("click", event => {
+    const anchor = event.target.closest("a");
+    if (!anchor || event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    setMenu(false);
+    if (location.hash === anchor.hash) finishRouteNavigation(true);
+  });
+  let lastRenderRoute = null, routeFocusPending = false;
+  function inResearch() {
+    return ["models", "export"].includes(DC.state.section) ||
+      (["overview", "investigate", "buildings"].includes(DC.state.section) && DC.history.session.source === "synthetic");
   }
-  $(".tabs").addEventListener("click", event => {
-    const link = event.target.closest("a[data-section]");
-    if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    if (!reducedMotion() && typeof link.animate === "function") {
-      tabPressAnimations.get(link)?.cancel();
-      tabPressAnimations.set(link, link.animate(
-        [{ transform: "scale(1)" }, { transform: "scale(.97)", offset: .25 }, { transform: "scale(1.02)", offset: .65 }, { transform: "scale(1)" }],
-        { duration: 260, easing: "cubic-bezier(.2,.7,.2,1)" }));
-    }
-    sectionScrollPending = link.dataset.section;
-    if (location.hash === link.getAttribute("href")) scrollToSelectedSection();
-    else DC.navigate(link.dataset.section);
-  });
-  motionPreference.addEventListener("change", event => {
-    if (!event.matches) return;
-    arrivalAnimation?.cancel();
-    for (const link of document.querySelectorAll(".tabs a")) tabPressAnimations.get(link)?.cancel();
-    navigationTransition?.skipTransition();
-    navigationAnimation?.cancel();
-    window.scrollTo({ top: window.scrollY, behavior: "instant" });
-  });
-  if (typeof ResizeObserver === "function") new ResizeObserver(() => syncNavigationIndicator(false)).observe($(".tabs"));
   function show(section) {
-    for (const id of SECTIONS) {
-      $("#sec-" + id).classList.toggle("active", id === section);
-      const a = document.querySelector(`.tabs a[data-section="${id}"]`);
-      if (id === section) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    const research = inResearch();
+    const current = research ? "research" : section === "historical" ? "buildings" : section;
+    for (const id of SECTIONS) $("#sec-" + id).classList.toggle("active", id === section);
+    for (const link of nav.querySelectorAll("[data-section]")) {
+      if (link.dataset.section === current) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
     }
-    syncNavigationIndicator();
+    const researchNav = $(".research-nav");
+    researchNav.hidden = !research;
+    for (const link of researchNav.querySelectorAll("[data-research]")) {
+      if (link.dataset.research === section) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    }
   }
-  let lastRenderRoute = null;
-  let navigationTransition = null, navigationAnimation = null, routeFocusPending = false;
-  function finishRouteNavigation() {
-    if (!routeFocusPending) return;
+  function finishRouteNavigation(force = false) {
+    if (!routeFocusPending && !force) return;
     routeFocusPending = false;
+    setMenu(false);
     window.scrollTo({ top: 0, behavior: "instant" });
     $("#main-content").focus({ preventScroll: true });
+  }
+  function renderKey(section = DC.state.section, id = DC.state.routeId) {
+    return section + "/" + (id || "") + "/" + DC.history.session.source;
   }
   function renderContent() {
     buildFilters();
     const sec = DC.state.section;
+    $("#data-banner").hidden = !inResearch();
     show(sec);
     if (DC.state.routeId && ((sec === "investigate" && !DC.chronos2.session.isRoute(DC.state.routeId) && !DC.eventById(DC.state.routeId)) || (sec === "buildings" && !DC.buildingById[DC.state.routeId] && !DC.realBuildings.isRoute(DC.state.routeId)))) {
-      DC.clear($("#sec-" + sec)).append(DC.el("h2", { id: "h-" + sec, text: "Record unavailable" }), DC.el("p", { text: "This ID is not in the loaded dataset." }), DC.el("a", { href: "#" + sec, text: "Back to " + (sec === "buildings" ? "buildings" : "anomaly list") }));
-      lastRenderRoute = sec + "/" + DC.state.routeId;
+      DC.clear($("#sec-" + sec)).append(DC.el("h2", { id: "h-" + sec, text: "Record unavailable" }), DC.el("p", { text: "This ID is not in the loaded dataset." }), DC.el("a", { href: DC.sectionHref(sec), text: "Back to " + (sec === "buildings" ? "buildings" : "anomaly list") }));
+      lastRenderRoute = renderKey();
       finishRouteNavigation(); return;
     }
-    const route = sec + "/" + (DC.state.routeId || "");
+    const route = renderKey();
     const draw = () => DC.sections[sec].render($("#sec-" + sec));
     try {
       if (lastRenderRoute === route) DC.ui.refresh($("#sec-" + sec), draw); else draw();
@@ -207,93 +184,65 @@
     } catch (err) { console.error(err); }
     finishRouteNavigation();
   }
-  function render() {
-    const route = DC.state.section + "/" + (DC.state.routeId || "");
-    const moving = lastRenderRoute != null && lastRenderRoute !== route;
-    navigationTransition?.skipTransition();
-    navigationTransition = null;
-    navigationAnimation?.cancel();
-    navigationAnimation = null;
-    if (!moving) sectionScrollPending = null;
-    if (!moving || reducedMotion()) {
-      renderContent();
-      $("#main-content").removeAttribute("aria-busy");
-      if (moving) scrollToSelectedSection();
-      return;
-    }
-    if (typeof document.startViewTransition === "function") {
-      // Callbacks always read the latest route so rapid clicks cannot restore stale UI.
-      const transition = document.startViewTransition(renderContent);
-      navigationTransition = transition;
-      $("#main-content").setAttribute("aria-busy", "true");
-      transition.ready.catch(() => {}); // A superseding navigation may skip this snapshot.
-      transition.finished.catch(() => {}).finally(() => {
-        if (navigationTransition === transition) {
-          navigationTransition = null;
-          $("#main-content").removeAttribute("aria-busy");
-          scrollToSelectedSection();
-        }
-      });
-    } else {
-      renderContent();
-      const section = $("#sec-" + DC.state.section);
-      if (typeof section.animate === "function") {
-        const animation = section.animate(
-          [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "translateY(0)" }],
-          { duration: 220, easing: "cubic-bezier(.2,.7,.2,1)" });
-        navigationAnimation = animation;
-        $("#main-content").setAttribute("aria-busy", "true");
-        animation.finished.catch(() => {}).finally(() => {
-          if (navigationAnimation === animation) {
-            navigationAnimation = null;
-            $("#main-content").removeAttribute("aria-busy");
-            scrollToSelectedSection();
-          }
-        });
-      } else scrollToSelectedSection();
-    }
-  }
   const scopes = {};
+  const scopeKey = (source, section) => source + "/" + section;
   const scopeKeys = ["range", "t0", "t1", "subgrid", "building", "meter", "type", "severity", "status", "detector"];
   DC.reviewQueue = () => {
-    scopes.investigate = Object.assign({}, DC.DEFAULT, Object.fromEntries(scopeKeys.map(key => [key, DC.state[key]])), { status: "open" });
+    scopes[scopeKey("synthetic", "investigate")] = Object.assign({}, DC.DEFAULT, Object.fromEntries(scopeKeys.map(key => [key, DC.state[key]])), { status: "open" });
     DC.sections.investigate.sortPriority();
     DC.navigate("investigate");
   };
   DC.reviewBuildingEvents = id => {
     if (!DC.buildingById[id]) return;
-    scopes.investigate = Object.assign({}, DC.DEFAULT, {
+    scopes[scopeKey("synthetic", "investigate")] = Object.assign({}, DC.DEFAULT, {
       range: DC.state.range, t0: DC.state.t0, t1: DC.state.t1,
       building: id, detector: DC.state.detector,
     });
     DC.sections.investigate.sortPriority();
     DC.navigate("investigate");
   };
+  const workspaceSections = ["overview", "investigate", "buildings"];
+  const researchHref = (section, id) => "#research" +
+    (section === "overview" && !id ? "" : "/" + section) + (id ? "/" + encodeURIComponent(id) : "");
+  DC.sectionHref = (section, id) => {
+    if (section === "historical") return "#buildings/measurements";
+    if (DC.realBuildings.isRoute(id) || DC.chronos2.session.isRoute(id)) return "#" + section + "/" + encodeURIComponent(id);
+    return workspaceSections.includes(section) && DC.history.session.source === "synthetic" ? researchHref(section, id) :
+      "#" + section + (id ? "/" + encodeURIComponent(id) : "");
+  };
   function fromHash() {
-    const [sec, rawPart] = location.hash.slice(1).split("/");
-    const raw = rawPart?.split("?")[0];
-    const section = SECTIONS.includes(sec) ? sec : "overview";
+    const [first, second, third] = location.hash.slice(1).split("?")[0].split("/");
+    const research = first === "research" && (!second || workspaceSections.includes(second));
+    const sec = research ? second || "overview" : first;
+    const raw = research ? third : second;
+    const measurementRoute = sec === "buildings" && raw === "measurements";
+    const section = measurementRoute ? "historical" : SECTIONS.includes(sec) ? sec : "overview";
     let id = null;
-    try { id = raw ? decodeURIComponent(raw) : null; } catch (_) { id = raw; }
-    if (sectionScrollPending !== section || id) sectionScrollPending = null;
-    const old = DC.state.section;
-    if (!DC.state.routeId) scopes[old] = Object.fromEntries(scopeKeys.map(k => [k, DC.state[k]]));
-    const patch = Object.assign({}, old !== section || (!id && DC.state.routeId) ? (scopes[section] || DC.DEFAULT) : {}, { section, selected: null, profile: null, routeId: id });
-    if (section === "investigate" && DC.chronos2.session.isRoute(id)) {
-      DC.history.session.setSource('historical');
-      DC.chronos2.session.select(DC.chronos2.session.routeId(id));
-    }
-    if (section === "investigate" && id && DC.eventById(id)) {
-      DC.history.session.setSource('synthetic');
-      Object.assign(patch, DC.eventScope(DC.eventById(id)), { selected: id });
-    }
-    if (section === "buildings" && id && DC.buildingById[id]) {
-      DC.history.session.setSource('synthetic');
-      patch.profile = id;
-    }
-    if (section === "buildings" && DC.realBuildings.isRoute(id)) DC.history.session.setSource('historical');
-    routeFocusPending = true;
+    try { id = raw && !measurementRoute ? decodeURIComponent(raw) : null; } catch (_) { id = raw; }
+    const old = DC.state.section, previousId = DC.state.routeId, oldSource = DC.history.session.source;
+    if (!DC.state.routeId) scopes[scopeKey(oldSource, old)] = Object.fromEntries(scopeKeys.map(k => [k, DC.state[k]]));
+    const realEvent = section === "investigate" && DC.chronos2.session.isRoute(id);
+    const realMeter = section === "buildings" && DC.realBuildings.isRoute(id);
+    const syntheticEvent = section === "investigate" && id && DC.eventById(id);
+    const syntheticBuilding = section === "buildings" && id && DC.buildingById[id];
+    let source = oldSource;
+    if (realEvent || realMeter || section === "historical") source = "historical";
+    else if (research || syntheticEvent || syntheticBuilding || ["models", "export"].includes(section)) source = "synthetic";
+    else if (workspaceSections.includes(section)) source = "historical";
+    DC.history.session.setSource(source);
+    const resetScope = old !== section || oldSource !== source || (!id && DC.state.routeId);
+    const patch = Object.assign({}, resetScope ? (scopes[scopeKey(source, section)] || DC.DEFAULT) : {},
+      { section, selected: null, profile: null, routeId: id });
+    if (realEvent) DC.chronos2.session.select(DC.chronos2.session.routeId(id));
+    if (syntheticEvent) Object.assign(patch, DC.eventScope(syntheticEvent), { selected: id });
+    if (syntheticBuilding) patch.profile = id;
+    routeFocusPending = lastRenderRoute !== null;
+    DC.charts.tip.hide();
     DC.setState(patch);
+    if (section === "investigate" && old === section && !id && source === "historical" && DC.chronos2.session.isRoute(previousId)) {
+      $("#real-investigate-log-table tr.selected a")?.focus({ preventScroll: true });
+    }
+    if (DC.history.session.source === "historical" && (workspaceSections.includes(section) || section === "historical")) DC.history.session.startConfigured();
   }
   DC.route = fromHash;
 
@@ -301,16 +250,22 @@
   function wireTheme() {
     let saved = null;
     try { saved = localStorage.getItem("derconnect.theme"); } catch (e) { /* ignore */ }
-    document.documentElement.setAttribute("data-theme", saved || "light");
+    const system = matchMedia("(prefers-color-scheme: dark)");
+    const apply = value => {
+      document.documentElement.dataset.theme = value;
+      $("#theme-toggle").setAttribute("aria-pressed", String(value === "dark"));
+    };
+    apply(saved || (system.matches ? "dark" : "light"));
     $("#theme-toggle").addEventListener("click", () => {
       const cur = document.documentElement.getAttribute("data-theme") ||
         (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
       const next = cur === "dark" ? "light" : "dark";
-      document.documentElement.setAttribute("data-theme", next);
+      apply(next);
+      saved = next;
       try { localStorage.setItem("derconnect.theme", next); } catch (e) { /* ignore */ }
-      render();
+      renderContent();
     });
-    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+    system.addEventListener("change", () => { if (!saved) { apply(system.matches ? "dark" : "light"); renderContent(); } });
   }
 
   function banner() {
@@ -326,10 +281,10 @@
   DC.sections = DC.sections || {};
   DC.onChange(() => {
     if (DC.state.section === "investigate" && DC.state.routeId && DC.eventById(DC.state.routeId) && !DC.state.selected) {
-      history.replaceState(null, "", "#investigate");
+      history.replaceState(null, "", DC.sectionHref("investigate"));
       fromHash(); return;
     }
-    render();
+    renderContent();
   });
   window.addEventListener("hashchange", fromHash);
   let resizeTimer = null;
@@ -338,7 +293,7 @@
     if (Math.abs(window.innerWidth - lastW) < 8) return;
     lastW = window.innerWidth;
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(render, 150);
+    resizeTimer = setTimeout(renderContent, 150);
   });
 
   const advanced = DC.el("details", { id: "advanced-filters" }, DC.el("summary", { text: "Advanced filters" }), DC.el("div", { id: "advanced-filter-body", class: "advanced-filter-body" }));

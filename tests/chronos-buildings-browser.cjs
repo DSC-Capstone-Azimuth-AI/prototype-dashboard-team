@@ -22,13 +22,20 @@ const real = process.env.CHRONOS_REAL === '1';
       await page.route('**/' + file, route => route.fulfill({ contentType: 'text/csv', body: texts[key] }));
     }
     const go = async section => {
-      await page.locator('.tabs a[data-section="' + section + '"]').click();
+      if (section === 'historical') await page.evaluate(() => { location.hash = '#buildings/measurements'; });
+      else {
+        if (await page.locator('#workspace-menu').isVisible()) await page.locator('#workspace-menu').click();
+        await page.locator('.tabs a[data-section="' + section + '"]').click();
+      }
       await page.waitForFunction(name => DC.state.section === name && !document.querySelector('#main-content').hasAttribute('aria-busy'), section);
     };
-    const toggle = name => page.locator('#buildings-source').getByRole('button', { name, exact: true }).click();
+    const demo = async () => {
+      await page.evaluate(() => { location.hash = '#research/buildings'; });
+      await page.locator('[data-demo-building]').first().waitFor();
+    };
     const open = async meter => {
       await go('buildings');
-      await page.locator('[data-real-meter="' + meter + '"] .action-link').click();
+      await page.locator('[data-real-meter="' + meter + '"] a').click();
       await page.waitForFunction(id => document.querySelector('#h-buildings')?.textContent === 'Meter ' + id, meter);
     };
     const inspectAndReturn = async () => {
@@ -46,10 +53,10 @@ const real = process.env.CHRONOS_REAL === '1';
     const events = page.locator('#chronos-event-list button');
     const chart = page.locator('#chronos-chart svg');
 
-    await page.goto(base + '/#buildings');
-    assert.equal(await page.locator('.building-card').count(), 8);
+    await page.goto(base + '/#research/buildings');
+    assert.equal(await page.locator('[data-demo-building]').count(), 8);
     assert.equal(requests.length, 0);
-    await toggle('Real DERCONNECT');
+    await go('buildings');
     await page.waitForFunction(n => document.querySelectorAll('[data-real-meter]').length === n, meters.length);
     assert.equal(requests.length, 3);
     assert(await page.locator('#buildings-history-files').isHidden());
@@ -61,11 +68,11 @@ const real = process.env.CHRONOS_REAL === '1';
     for (const [i, meter] of meters.entries()) {
       await go('buildings');
       const card = page.locator('[data-real-meter="' + meter + '"]');
-      assert.equal(await card.locator('.building-pending strong').textContent(), String(eventCounts[i]));
-      assert.match(await card.textContent(), /Chronos-2 · Hourly total power.*Phase measurements · Not loaded/);
+      assert.equal(await card.locator('[data-meter-candidates]').textContent(), String(eventCounts[i]));
+      assert.match(await page.locator('.meter-directory-note').textContent(), /0 of 5 meters have loaded phase exports/);
       await open(meter);
       await chart.waitFor();
-      assert.match(await count.textContent(), new RegExp('^' + eventCounts[i] + ' candidate event'));
+      assert.match(await count.textContent(), new RegExp('^' + eventCounts[i] + ' of ' + eventCounts[i] + ' candidate event'));
       assert.match(await page.locator('#sec-buildings .section-head').textContent(), new RegExp(meter + '.*Chronos-2 hourly total active power'));
       assert.equal(await events.count(), eventCounts[i]);
       assert.equal(await page.locator('#buildings-history-chart').count(), 0);
@@ -178,11 +185,12 @@ const real = process.env.CHRONOS_REAL === '1';
       const unknown = phase({ meter: 'E9999' });
       unknown.facility_type = null;
       const products = [phase(), unknown];
-      await page.getByText('Advanced data management', { exact: true }).click();
-      await page.locator('#buildings-history-files').setInputFiles(products.map((data, i) => ({
+      await go('historical');
+      await page.locator('#history-file').setInputFiles(products.map((data, i) => ({
         name: 'synthetic-' + i + '.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)),
       })));
       await page.waitForFunction(() => DC.history.session.products.length === 2);
+      await open('E2451');
       await page.locator('#buildings-history-chart svg').waitFor();
       assert.match(await page.locator('#building-demand .sub').textContent(), /Active_Power_A/);
       assert.match(await page.locator('#buildings-history-quality').textContent(), /usable.*valid slots/);
@@ -197,25 +205,27 @@ const real = process.env.CHRONOS_REAL === '1';
       await go('historical');
       await page.locator('#history-chart svg').waitFor();
       assert.equal(await page.locator('#chronos-analysis:visible, #building-anomalies:visible').count(), 0);
-      await go('buildings');
-      await page.getByText('Advanced data management', { exact: true }).click();
       await page.getByRole('button', { name: 'Clear loaded exports', exact: true }).click();
+      await go('buildings');
       assert.equal(await page.locator('[data-real-meter]').count(), 5);
-      assert.match(await page.locator('[data-real-meter="E2451"]').textContent(), /Phase measurements · Not loaded/);
+      assert.match(await page.locator('.meter-directory-note').textContent(), /0 of 5 meters have loaded phase exports/);
+      assert.equal(await page.locator('[data-real-meter="E2451"] .meter-row-context').filter({ hasText: /loaded.*coverage/ }).count(), 0);
     }
 
     await go('buildings');
-    await toggle('Prototype Data');
-    await page.waitForFunction(() => document.querySelectorAll('.building-card').length === 8);
+    await demo();
+    assert.equal(await page.locator('[data-demo-building]').count(), 8);
     assert.equal(await page.locator('#chronos-analysis:visible').count(), 0);
     await go('investigate');
     assert(await page.locator('#sec-investigate').isVisible());
 
     if (!real) {
       const fallback = await browser.newPage();
+      await fallback.route(url => url.pathname === '/', async route => {
+        const response = await route.fetch();
+        await route.fulfill({ response, body: (await response.text()).replace(/<meta name="derconnect-chronos2"[^>]*>/, '') });
+      });
       await fallback.goto(base + '/#buildings');
-      await fallback.evaluate(() => document.querySelector('meta[name="derconnect-chronos2"]').remove());
-      await fallback.getByRole('button', { name: 'Real DERCONNECT', exact: true }).click();
       assert(await fallback.locator('#chronos-files').isHidden());
       await fallback.getByText('Advanced data management', { exact: true }).click();
       await fallback.locator('#chronos-files').setInputFiles([{
@@ -230,7 +240,7 @@ const real = process.env.CHRONOS_REAL === '1';
     } else {
       await page.goto(base + '/#buildings/derconnect%3AE2451');
       await chart.waitFor();
-      assert.match(await count.textContent(), /^21 candidate events/);
+      assert.match(await count.textContent(), /^21 of 21 candidate events/);
     }
     assert.deepEqual(errors, []);
     console.log('PASS Chronos-2 real-meter UI, all five meters, candidate investigation, dates, themes and responsive charts (' + (real ? 'committed export' : 'synthetic fixtures and workflow regression') + ').');

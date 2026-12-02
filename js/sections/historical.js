@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const DC = window.DC, H = DC.history, el = DC.el;
-  let data = null, error = "", loading = false, started = false, token = 0, from = "", to = "", chartId = 0, comparisonOpen = false, sessionVersion = -1;
+  let data = null, from = "", to = "", chartId = 0, comparisonOpen = false;
   const number = v => v === null ? "Unavailable" : DC.fmt.kw(v);
   const redraw = () => { if (DC.state.section === "historical") DC.setState({}); };
   const svgNode = (tag, attrs, parent) => {
@@ -10,14 +10,6 @@
     for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
     parent?.append(node); return node;
   };
-  async function read(task) {
-    const mine = ++token;
-    loading = true; data = null; error = ""; from = ""; to = ""; redraw();
-    try { const next = await task(); if (mine === token) { H.session.add(Array.isArray(next) ? next : [next], "historical loader"); data = H.session.selected; } }
-    catch (err) { if (mine === token) { error = err instanceof SyntaxError ? "Historical export is not valid JSON." : err.message || "Could not read the historical export."; H.session.failed(error); } }
-    finally { if (mine === token) { loading = false; redraw(); } }
-  }
-
   function chart(node, records, daily = false, product = data) {
     const W = Math.max(240, node.clientWidth || 700), height = 280;
     const m = { l: 52, r: 16, t: 22, b: 48 }, iw = W - m.l - m.r, ih = height - m.t - m.b;
@@ -76,18 +68,39 @@
     }
     endGap(b);
     svgNode("path", { d: path, fill: "none", stroke: DC.css("--actual"), "stroke-width": 2, "data-history-line": "" }, svg);
+    const cross = svgNode("line", { class: "crosshair", y1: m.t, y2: m.t + ih, opacity: 0 }, svg);
     const hit = svgNode("rect", { x: m.l, y: m.t, width: iw, height: ih, class: "hit" }, svg);
-    hit.addEventListener("mousemove", evt => {
+    const indexAt = evt => {
       const box = svg.getBoundingClientRect(), px = (evt.clientX - box.left) * W / box.width;
-      const i = Math.max(0, Math.min(records.length - 1, Math.floor((px - m.l) / iw * (b - a) / step))), r = records[i];
-      DC.charts.tip.show(evt, { title: H.stamp(r.timestamp_utc), rows: [
+      return Math.max(0, Math.min(records.length - 1, Math.floor((px - m.l) / iw * (b - a) / step)));
+    };
+    const describe = r => ({ title: H.stamp(r.timestamp_utc), rows: [
         { label: "Observed bin mean", value: number(r.mean_kw) },
         { label: "Observed sample min / max", value: `${number(r.min_kw)} / ${number(r.max_kw)}` },
         { label: "Valid / expected slots", value: `${r.valid_observations} / ${r.expected_slots}` },
         { label: "Quality", value: `${r.quality} · ${DC.fmt.pct(r.coverage)}` },
       ], note: `${product.aggregation_minutes}-minute bin, end exclusive · America/Los_Angeles` });
-    });
-    hit.addEventListener("mouseleave", () => DC.charts.tip.hide());
+    const slider = el('input', { type: 'range', min: 0, max: records.length - 1, value: 0, 'aria-label': 'Phase measurement timestamp' });
+    const output = el('output', { class: 'chart-reading', 'aria-live': 'off' });
+    const inspect = i => {
+      slider.value = i;
+      const r = records[i], reading = describe(r);
+      const text = [reading.title, ...reading.rows.map(row => row.label + ' ' + row.value)].join(' · ');
+      slider.setAttribute('aria-valuetext', text);
+      output.textContent = text;
+      const px = x(H.timestamp(r.timestamp_utc));
+      cross.setAttribute('x1', px);
+      cross.setAttribute('x2', px);
+      cross.setAttribute('opacity', 1);
+      return reading;
+    };
+    node.append(el('div', { class: 'chart-inspector' }, el('label', {}, el('span', { text: 'Inspect timestamp' }), slider), output));
+    slider.addEventListener('input', () => inspect(Number(slider.value)));
+    hit.addEventListener('pointerdown', evt => { if (evt.pointerType === 'touch') inspect(indexAt(evt)); });
+    hit.addEventListener('mousemove', evt => DC.charts.tip.show(evt, inspect(indexAt(evt))));
+    hit.addEventListener('mouseleave', () => DC.charts.tip.hide());
+    inspect(0);
+    cross.setAttribute('opacity', 0);
   }
 
   function periodPatterns(grid, records) {
@@ -116,10 +129,7 @@
     root.append(el("p", { id: "history-kind", class: "csv-status", text: data.measurement_kind === "synthetic_fixture"
       ? "Synthetic test fixture — these are not actual DERConnect measurements."
       : "DERConnect historical measurements — single phase; no detector has run on this export." }));
-    const controls = el("div", { class: "history-controls" }, H.session.productControl("history-product", () => { error = ""; redraw(); }));
-    for (const [label, value] of [["Meter / facility", `${data.meter_id} · ${data.facility_type || 'Unavailable'}`], ["Channel", `${data.channel} (kW)`], ["Resolution", `${data.aggregation_minutes} minutes`]]) {
-      controls.append(el("label", { class: "filter" }, el("span", { text: label }), el("select", { disabled: true, "aria-label": label }, el("option", { text: value }))));
-    }
+    const controls = el("div", { class: "history-controls" }, H.session.productControl("history-product", redraw));
     const first = data.records[0], last = data.records[data.records.length - 1];
     for (const [label, key] of [["From campus date", "from"], ["Through campus date", "to"]]) {
       controls.append(el("label", { class: "filter" }, el("span", { text: label }), el("input", { type: "date", id: "history-" + key,
@@ -136,7 +146,9 @@
       value: m.month, text: m.month + (m.loaded ? ` · ${m.usable} usable bins` : ' · no export loaded') })));
     month.value = from && from.slice(0, 7) === to.slice(0, 7) ? from.slice(0, 7) : '';
     controls.append(el('label', { class: 'filter' }, el('span', { text: 'Month' }), month));
-    root.append(controls, el('p', { id: 'history-available', text: `Catalog range: ${H.stamp(data.start_utc)} through ${H.stamp(data.end_utc)} (end exclusive). ${data.source_exports.length} source export(s). Building identity unverified.` }));
+    root.append(controls, el('p', { class: 'signal-period', text: data.meter_id + ' · ' + data.channel + ' · ' + data.aggregation_minutes + ' min · kW' }),
+      el('a', { href: '#buildings/' + encodeURIComponent('derconnect:' + data.meter_id), text: 'Open meter profile' }),
+      el('p', { id: 'history-available', text: `Catalog range: ${H.stamp(data.start_utc)} through ${H.stamp(data.end_utc)} (end exclusive). ${data.source_exports.length} source export(s). Building identity unverified.` }));
     if (!data.records.length) { root.append(el("p", { class: "empty", text: "This export contains no historical intervals." })); return; }
     const records = H.select(data, from, to), summary = H.summarize(records);
     if (!records.length) { root.append(el("p", { class: "empty", id: "history-empty-range", text: "No intervals in this campus-date range. Check the date order or choose the full export range." })); return; }
@@ -169,31 +181,35 @@
     requestAnimationFrame(() => { if (plot.isConnected) { chart(plot, records); if (profile.available) chart(dailyPlot, profile.hours, true); } });
   }
   function render(root) {
-    if (sessionVersion !== H.session.version && !loading) error = "";
-    sessionVersion = H.session.version;
     data = H.session.selected; from = H.session.from; to = H.session.to;
     if (H.session.takeComparisonRequest()) comparisonOpen = true;
     DC.clear(root); DC.charts.tip.hide();
-    root.append(el("div", { class: "section-head" }, el("div", { class: "section-eyebrow", text: "Observed-channel history" }),
-      el("h2", { id: "h-historical", text: "Historical Monitoring" }), el("p", { text: "Explore a validated DERConnect meter/channel export independently of the synthetic anomaly demonstration. Local files are read in your browser and are not uploaded." })));
-    const configured = document.querySelector('meta[name="derconnect-history"]')?.content.trim() || "";
+    root.append(el('nav', { class: 'breadcrumbs', 'aria-label': 'Breadcrumbs' }, el('a', { href: '#buildings', text: 'Buildings & Meters' })),
+      el("div", { class: "section-head" }, el("h2", { id: "h-historical", text: "Measurements" }),
+        el("p", { text: "Inspect historical phase power or compare aligned meter exports. Local files stay in this browser session." })));
+    const session = H.session;
     const picker = DC.ui.card("Historical exports", "Add meter/phase JSON exports to the shared catalog (up to 120 files; 10 MB each, 60 MB per selection). Previous meters and dates are retained; conflicting overlap bins are withheld.");
     picker.body.append(el("input", { type: "file", id: "history-file", multiple: true, accept: ".json,application/json", "aria-label": "Choose historical JSON export", onchange: evt => {
       const files = Array.from(evt.target.files);
-      if (files.length) read(() => H.catalog.readFiles(files));
+      if (files.length) session.addFiles(files);
     } }));
-    if (configured) picker.body.append(el("button", { class: "btn", type: "button", text: "Reload configured export", onclick: () => read(() => H.load(configured)) }));
-    picker.body.append(el("button", { class: "btn", type: "button", id: "history-clear", text: "Clear loaded exports", onclick: () => { token++; loading = false; error = ""; H.session.clear(); redraw(); } }));
+    if (session.configured()) picker.body.append(el("button", { class: "btn", type: "button", text: "Reload configured export", onclick: () => session.startConfigured(true) }));
+    picker.body.append(el("button", { class: "btn", type: "button", id: "history-clear", text: "Clear loaded exports", disabled: !session.products.length && !session.loading, onclick: () => { session.clear(); redraw(); } }));
+    picker.body.append(el('details', { class: 'disclosure' }, el('summary', { text: 'Export format and local setup' }),
+      el('p', {}, 'Schema 1.0 DERCONNECT meter/phase JSON. ', el('a', { href: 'docs/HISTORICAL_DATA.md', text: 'Export and configuration guide' }))));
     root.append(picker.card, el("p", { id: "history-session-notice", role: "status", text: H.session.notice }));
-    const comparisons = el("details", { class: "disclosure", open: comparisonOpen, ontoggle: evt => { comparisonOpen = evt.target.open; } }, el("summary", { text: "Compare historical exports" }));
+    const comparisons = el("details", { class: "disclosure", open: comparisonOpen }, el("summary", { text: "Compare historical exports" }));
     const comparisonHost = el("div"); comparisons.append(comparisonHost); root.append(comparisons);
-    DC.historyComparison.render(comparisonHost);
-    comparisons.addEventListener("toggle", () => { if (comparisons.open) DC.historyComparison.render(comparisonHost); });
-    if (!started) { started = true; if (configured) { read(() => H.load(configured)); return; } }
-    if (loading) root.append(el("p", { role: "status", text: "Loading historical export…" }));
-    if (error) root.append(el("p", { class: "csv-status rejected", role: "alert", id: "history-error", text: error }));
-    if (!loading && data) measurements(root);
-    else if (!loading && !error) root.append(el("p", { class: "empty", id: "history-unconfigured", text: "No real export is currently configured. Generate an E2451 Active_Power_A export locally, then choose the JSON above. To retain it across reloads, configure the derconnect-history metadata path in index.html and serve over HTTP. See README for the exact command. No actual measurements are bundled." }));
+    if (comparisonOpen || !session.products.length) DC.historyComparison.render(comparisonHost);
+    comparisons.addEventListener("toggle", () => {
+      if (!comparisons.isConnected) return;
+      comparisonOpen = comparisons.open;
+      if (comparisonOpen && !comparisonHost.children.length) DC.historyComparison.render(comparisonHost);
+    });
+    if (session.loading) root.append(el("p", { role: "status", text: "Loading historical export…" }));
+    if (session.loadError) root.append(el("p", { class: "csv-status rejected", role: "alert", id: "history-error", text: session.loadError }));
+    if (!session.loading && data) measurements(root);
+    else if (!session.loading && !session.loadError) root.append(el("p", { class: "empty", id: "history-unconfigured", text: "No phase exports are loaded. Choose a validated DERCONNECT JSON export to inspect its readings and coverage." }));
   }
   DC.sections = DC.sections || {}; DC.sections.historical = { render, chart };
 })();

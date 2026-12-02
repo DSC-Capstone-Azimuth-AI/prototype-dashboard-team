@@ -1,9 +1,9 @@
 # DERCONNECT Unified Dashboard
 
-Anomaly-focused monitoring for DERCONNECT buildings and sub-grids, built around the workflow
-**Detect → Classify → Visualize → Investigate → Interpret**. It implements the requirements in
-*DERCONNECT Unified Dashboard — Final Requirements & Visualizations*. Detections come from the
-D05 anomaly team's code in `chronos2-sarsim0-anomaly-team`.
+Retrospective electricity monitoring and candidate-event investigation, built around
+**Monitor → Detect → Investigate → Interpret → Review**. The operational workspace uses the
+committed Chronos-2 historical run. Synthetic scenarios and labeled detector evaluation live
+in Research & demo.
 
 Plain HTML, CSS and JavaScript. No build step, no frameworks, no CDN: the charts are
 hand-written SVG, so the page works offline and on GitHub Pages.
@@ -11,12 +11,18 @@ hand-written SVG, so the page works offline and on GitHub Pages.
 ## Run it
 
 ```bash
-# Option 1: open the file
-open index.html            # macOS (or double-click it)
-
-# Option 2: serve locally
-python3 -m http.server 8000   # then visit http://localhost:8000
+python3 -m http.server 8000 --bind 127.0.0.1
 ```
+
+Open `http://127.0.0.1:8000/`. The default Overview reads the bundled historical Chronos-2 CSVs. Serve the files over HTTP so the browser can fetch this evidence.
+
+- **Operations:** Overview, Buildings & Meters, and Anomaly Investigation.
+- **Measurements:** Use **Manage measurements** in Buildings & Meters to add validated phase exports or compare them. Existing `#historical` bookmarks open this area.
+- **Research & demo:** Open the simulated portfolio, synthetic events and detector evaluation, or export a synthetic PDF. **Validate CSV** is a separate browser-local utility.
+
+Historical charts show recorded evidence from their named sources. See the [design](DESIGN.md)
+and [team review handoff](docs/DERCONNECT_HANDOFF.md). Dated notes below preserve earlier project
+stages and may refer to older navigation or layouts.
 
 **GitHub Pages:** push the repo, then go to *Settings → Pages → Deploy from branch → `main` / root*.
 
@@ -24,16 +30,15 @@ python3 -m http.server 8000   # then visit http://localhost:8000
 
 | Destination | Purpose |
 |---|---|
-| **Overview** | Pending events, high/critical events, affected buildings and meter completeness; five priority events appear before the compact demand summary/chart. Building consumption links, type/severity charts and meter heatmap remain available. |
-| **Buildings** | Searchable directory with consumption, pending priority, meters and completeness. Open `#buildings/LIB` for a dedicated profile with demand, historical means, simulated channels and linked anomalies. Advanced building/sub-grid analysis retains comparisons, heatmaps, daily profiles, peaks, decomposition and solar views. |
-| **Anomaly Investigation** | Filtered, sortable event list or optional gallery. Every event opens a separate `#investigate/CR-030` detail route: four key facts, highlighted demand chart, evidence, definition and browser-local operator review/notes. Weather, quality, score/threshold, forecast quantiles, detector overlap, synthetic labels, history and scatter remain in disclosures. |
-| **Detection Quality** | Detector comparisons, precision/recall/F1, false-positive analysis, synthetic scenarios, threshold diagnostics and ground-truth comparisons. Comparison metrics describe the complete evaluation run; diagnostic panels retain their existing scope. |
-| **CSV Upload** | Checks a meter CSV in the browser and reports rejected rows, gaps, duplicates and cadence, then plots the measured readings. Results stay in memory, separate from the simulated dataset, and no detector runs on them. |
-| **Historical Monitoring** | Loads validated monthly DERConnect exports for multiple meters/phases, with global campus dates, month selection, synchronized comparisons, daily/weekly/monthly power summaries and visible missing/conflicting intervals. No actual export is bundled or configured by default. |
+| **Overview** | Selected historical coverage, candidate counts and browser-local reviews. The power chart names the plotted meter and its independent window. |
+| **Buildings & Meters** | Search and sort meters. Compare seven days of measured power on a shared scale, or open a meter profile. **Manage measurements** imports and compares validated phase exports. |
+| **Anomaly Investigation** | Filter and sort candidates, compare signed score-peak kW deviations, and open a chart-first detail with linked power and score cursors, supporting facts, and browser-local review. |
+| **Research & demo** | Synthetic portfolio, building and event evidence, detector comparisons, labeled evaluation and synthetic PDF export. The PDF opens on the latest fixture day. |
+| **Validate CSV** | Browser-local quality checks and reading preview for provisional meter CSVs. |
 
 Navigation uses URL hashes and supports browser Back/Forward and detail reloads. Page-specific filter scopes are retained during navigation in the current session. A detail URL identifies its record independently of list filters; returning to the list restores that list's scope. Filter scopes themselves are not serialized across reloads. Unknown record IDs show an explicit unavailable state.
 
-Filters are contextual: Overview exposes time/building; Buildings exposes time and search; the anomaly list exposes date/building/priority/status; Detection Quality exposes detector/time. Additional controls remain in **Advanced filters**. Event details hide list filters. Priority labels are dashboard heuristics, and normalized detector scores are not probabilities of a fault.
+Historical Overview and the candidate log share a meter and campus-date scope. Plot windows, loaded phase dates, and synthetic scope are separate. Investigation also filters by saved review status and academic calendar. Research keeps its own detector and synthetic filters under **Advanced filters**. Real event details retain exact record links independently of the list scope.
 
 Review decisions and notes use localStorage, with no server or training-label synchronization. Explicit Save notes reports storage availability. A review decision does not prove a diagnosis. PR #2’s dataset-scoped review storage and status IDs are retained. Notes from the earlier uncommitted UX version migrate into that same review store for this dataset. Existing status records still load.
 
@@ -260,7 +265,7 @@ Detection Quality displays this labeled synthetic benchmark, with an unavailable
 
 Open `#export` for anomaly, building or general snapshot PDFs. Choose scope, detector and inclusive date range; review the complete section preview before downloading. Anomaly date/building/meter filters select the event, then the PDF covers its complete detected interval. Building and campus summaries use main meters only. Selection is independent of the other dashboard sections; uploaded CSVs are not integrated.
 
-Today / Last 3 / Last 7 / Last 30 days use the current America/Los_Angeles calendar date, inclusive of today. They never silently anchor to the fixture. Empty scopes disable download; **Use latest available data** explicitly anchors the same window to the final fixture day (seven days for Custom). Coverage is clipped to available fixture hours and disclosed. The fixture still uses its existing campus-wall-time-as-UTC convention, not real UTC measurements.
+General snapshot opens on the final day in the loaded synthetic fixture. Today and the Last 3, 7, or 30 days presets follow the current America/Los_Angeles calendar date. Empty scopes disable download. **Use latest available data** anchors a selected window to the final fixture day (seven days for Custom). Custom date entry remains available. The report discloses clipped coverage and the fixture's campus wall-time convention.
 
 Reports include scoped quality counts, quality-OK signed hourly energy subtotals, complete overlapping events, detector identity/settings, dataset metadata, limitations and a measured/median-prediction vector chart. Suspect/absent hours are excluded from energy; no imputation is performed. Notes and synthetic ground truth are opt-in for anomaly reports. Review status is browser-local assessment, not confirmation. Missing context/labels remain unavailable. PDFs contain selectable text, repeated table headers and page numbers. Unsupported font characters produce an explicit generation error. See `vendor/README.md` for pinned offline dependencies/licenses.
 
@@ -603,48 +608,22 @@ the committed exports.
 
 ### Shared real Overview and Anomaly Investigation
 
-Choose **Real DERCONNECT** in Overview, Buildings or Investigation. All three use
-one session-only Chronos bundle and the same exported grouped events. Overview
-shows four linked metric cards: **Candidate Events** in the shared scope,
-**Meters with Candidates** out of selected meters, **Largest Deviation from Expected**
-and **Longest Candidate Event**. The deviation is signed observed-minus-q50 kW, ranked
-by absolute magnitude, using only aligned, finite, explicitly non-interpolated flagged
-detection readings. Calibration flags are excluded. A flag without a group links to
-its meter and UTC-hour evidence (`#buildings/derconnect%3A<meter>?at=<UTC timestamp>`),
-with a marked reading and surrounding context; the link supports reload. Longest
-uses the full matching exported duration and explains when it extends beyond selected
-campus dates. Eligible zero counts are shown as zero; unavailable calculations are
-labelled explicitly. Analyzed meter-hours, exclusions and calibration counts are in
-**Analyzed coverage & data quality**. Counts describe historical outputs, not live alarms.
-Labeled actual/expected power comparisons still show all loaded model meters by default,
-with separate vertical scales and no summed campus power.
-Additional phase measurements remain available below the model overview; phase
-JSON dates and model chart presets are separately labelled.
+Overview, Buildings & Meters, and Anomaly Investigation share one historical Chronos-2 run
+and its exported candidates. Overview summarizes selected meters, detection coverage, candidate
+count, calendar overlap, and saved reviews. The named meter chart defaults to its latest 14 days
+within scope. The plot meter and full-range control leave the candidate filters intact.
 
-Overview and the Investigation list reuse the original filter bar: **All meters** or
-one loaded model meter, **All loaded dates**, historical **Last 7/14/30 days** presets,
-**Custom** inclusive campus dates, and **Reset**. Presets end at the loaded bundle's
-last campus date, rather than today's date. Unsupported synthetic filters are hidden;
-switching back restores the synthetic controls and scope. Metrics, comparisons and
-events use the same shared selection. Metric cards reuse the original icons/styling.
-A meter profile uses its own meter and retains the shared candidate dates without
-changing the Overview/list meter filter.
-Its **All detection dates** table still respects those shared dates; **Selected dates**
-additionally intersects them with the local chart window. Directory card counts
-continue to describe the full detection period. The **All candidate dates** action
-clears shared date bounds. Dates are inclusive campus dates in America/Los_Angeles;
-model joins and interval highlights use UTC instants and half-open event bounds.
+Overview and the investigation log share meter and inclusive campus-date filters. Historical
+range presets end at the last loaded campus date. The meter directory's sparklines and means
+use the same 168-hour comparison window and kW scale. Interpolated or missing hours appear as
+gaps. Directory candidate and review counts cover the full detection run. Phase imports,
+phase dates and meter-profile plot windows have their own controls.
 
-Every real Inspect action uses `#investigate/real%3A<exported-event-id>`, independently
-of list filters. Event IDs are native links; rows also open with click or Enter/Space,
-and Inspect remains available. Links/buttons inside a row navigate once. Dedicated
-Event Investigation pages reuse the original detail heading, cards and evidence
-layout. They hide list controls and explain when event context falls outside retained
-list filters. Back to candidate events restores those filters. Refresh and Back/Forward
-resolve that exact ID after loading the configured CSV bundle. Unknown IDs and absent/failed loads show explicit unavailable
-states. Local file bundles must be selected again after reload. Unresolved IDs are
-never replaced by a different candidate. Selection and filters remain separate from
-the synthetic demonstration and synthetic review storage.
+The real candidate log separates meter and campus start time. Its signed bars show exported
+observed minus expected kW at the detector-score peak. Previous and Next use the same filtered
+sort order. Inspect opens `#investigate/real%3A<exported-event-id>` independently of that order.
+Back returns to the retained filters. Unknown IDs and failed loads show an explicit unavailable
+state. Real reviews and synthetic reviews stay in separate browser-local stores.
 
 The four main Event Investigation facts are **Meter**, **Event period**, **Duration**,
 and **Deviation at Score Peak**, with supporting actual/q50 values and above/below

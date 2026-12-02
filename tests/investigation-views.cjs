@@ -14,7 +14,8 @@ const shots = process.env.SCREENSHOT_DIR;
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     const route = async hash => {
-      await page.goto(base + '/#' + hash);
+      const destination = ['overview', 'buildings', 'investigate'].includes(hash) ? 'research/' + hash : hash;
+      await page.goto(base + '/#' + destination);
       await page.reload(); // Reset test-only data mutations; a hash navigation alone retains them.
       await page.waitForFunction(h => DC.state.section === h.split('/')[0] && DC.state.routeId === (h.split('/')[1] || null), hash);
     };
@@ -34,11 +35,11 @@ const shots = process.env.SCREENSHOT_DIR;
     // Dataset provenance remains available without occupying the main task flow.
     await route('overview');
     assert.equal(await page.locator('.dataset-details').getAttribute('open'), null);
-    assert(await page.getByText('Simulated demonstration', { exact: true }).isVisible());
+    assert(await page.getByText('Synthetic demo', { exact: true }).isVisible());
     await page.locator('.dataset-details summary').focus(); await page.keyboard.press('Enter');
     await page.locator('.dataset-details p').filter({ hasText: 'DERCONNECT coverage is not verified' }).waitFor();
     await page.keyboard.press('Enter');
-    assert.equal(await page.locator('.nav-group').count(), 0, 'all destinations share one navigation group');
+    assert.equal(await page.locator('.research-nav [aria-current="page"]').getAttribute('data-research'), 'overview');
     assert.equal(await page.locator('.tabs a[aria-current="page"]').count(), 1);
     await page.locator('.footer-details summary').focus(); await page.keyboard.press('Enter');
     assert.match(await page.locator('.footer-details').innerText(), /Oreshkin/);

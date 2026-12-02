@@ -19,14 +19,12 @@
 
   function render(root) {
     DC.clear(root);
-    root.append(DC.realAnomalies.sourceControl());
     if (DC.history.session.source === 'historical') { DC.realAnomalies.investigate(root); return; }
     const events = DC.sortEvents(DC.events(), view.sort);
     const selId = DC.state.selected;
     root.append(el("div", { class: "section-head" },
-      el("div", { class: "section-eyebrow", text: selId ? "Event evidence & review" : "Event triage" }),
       el("h2", { id: "h-investigate", text: selId ? "Event investigation" : "Anomaly investigation" }),
-      el("p", { text: selId ? "Inspect the measured departure, compare available context and record your review." : "Start with priority events, or compare shapes in the gallery. Open an event to inspect its evidence." })));
+      el("p", { text: selId ? "Synthetic demo · Inspect the simulated power departure, compare context and record your review." : "Synthetic demo · Start with priority events or compare shapes in the gallery." })));
 
     const grid = el("div", { class: "grid cols-12" });
     root.append(grid);
@@ -91,7 +89,7 @@
     const tbody = el("tbody");
     for (const e of events) {
       tbody.append(el("tr", { class: e.id === selId ? "selected" : "", tabindex: "0", "data-id": e.id, onclick: () => DC.openEvent(e.id, false), onkeydown: (k) => k.key === "Enter" && DC.openEvent(e.id, false) },
-        el("td", {}, el("a", { href: "#investigate/" + e.id, text: e.id })),
+        el("td", {}, el("a", { href: DC.sectionHref("investigate", e.id), text: e.id })),
         el("td", { text: DC.time.short(e.start) }),
         el("td", {}, el("div", { text: DC.buildingById[e.building].name }), el("div", { class: "muted", style: { fontSize: "12px" }, text: `${e.meter} · ${e.subgrid}` })),
         el("td", {}, DC.typeChip(e.type), el("div", { class: "muted", style: { fontSize: "12px", marginTop: "2px" }, text: DC.CATEGORY_LABEL[e.category] })),
@@ -167,7 +165,7 @@
           DC.sevBadge(ev.severity))),
       el("div", { style: { marginLeft: "auto", display: "flex", gap: "8px", alignItems: "center" } }, DC.statusPill(status))));
 
-    body.prepend(el("nav", { class: "breadcrumbs", "aria-label": "Breadcrumbs" }, el("a", { href: "#investigate", text: "← Back to anomaly list" }), el("a", { href: "#buildings/" + b.id, text: "View " + b.name })));
+    body.prepend(el("nav", { class: "breadcrumbs", "aria-label": "Breadcrumbs" }, el("a", { href: DC.sectionHref("investigate"), text: "← Back to anomaly list" }), el("a", { href: DC.sectionHref("buildings", b.id), text: "View " + b.name })));
     body.querySelector(".detail-head h3").textContent = DC.CATEGORY_LABEL[ev.category] || DC.typeById[ev.type]?.label || "Detected event";
     body.querySelector(".ids").textContent = `${b.name} · ${m.id} · ${DC.time.stamp(ev.start)} → ${DC.time.stamp(ev.end)} (end exclusive)`;
     const fact = (k, v, note) => el("div", { class: "fact" }, el("div", { class: "k", text: k }), el("div", { class: "v", text: v }), el("div", { class: "muted", text: note || "" }));
@@ -195,11 +193,12 @@
       el("p", { class: "muted", text: "Simulated event. Meter, feeder, equipment and occupancy associations are synthetic. A statistical anomaly does not establish equipment failure, theft or a cyberattack." }));
 
     const inner = el("div", { class: "grid cols-12" });
-    body.append(inner);
+    body.querySelector(".detail-head").after(inner);
     const left = el("div", { class: "span-12 stack" }), right = el("div", { class: "span-12 event-interpretation" });
     const interpretation = el("section", { class: "interpretation-summary", "aria-label": "Event interpretation" });
     right.append(interpretation);
-    inner.append(left, right);
+    inner.append(left);
+    body.append(right);
 
     const pad = lens === "point" ? 12 : Math.max(48, Math.min(120, ev.duration_h));
     const t0 = Math.max(DC.META.detector_start, ev.start - pad), t1 = Math.min(DC.META.n, ev.end + pad);
@@ -299,7 +298,7 @@
     requestAnimationFrame(() => {
       const ov = ui().overlays([ev], (t) => DC.actual(ev.meter, t), ev.id);
       DC.charts.timeSeries(mainEl, {
-        t0, t1, height: 330,
+        t0, t1, height: 360, yLabel: "kW", readout: true, readoutStart: deviationT,
         ariaLabel: "Event demand and forecast evidence",
         band: [{ lo: (t) => DC.q(m.id, "q01", t), hi: (t) => DC.q(m.id, "q99", t), color: DC.css("--band") }, { lo: (t) => DC.q(m.id, "q10", t), hi: (t) => DC.q(m.id, "q90", t), color: DC.css("--band-inner") }],
         series: [{ get: (t) => DC.q(m.id, "q50", t), color: DC.css("--expected"), dash: "5 4", width: 1.5 }, { get: (t) => DC.actual(m.id, t), color: DC.css("--actual"), width: 2 }],
@@ -313,7 +312,7 @@
             rows: [
               { color: DC.css("--actual"), value: DC.fmt.kw(a), label: "measured" },
               { color: DC.css("--expected"), kind: "dash", value: DC.fmt.kw(e), label: "expected" },
-              { value: e == null ? "—" : DC.fmt.signed(a - e, " kW"), label: "deviation" },
+              { value: a == null || e == null ? "Unavailable" : DC.fmt.signed(a - e, " kW"), label: "deviation" },
               { color: DC.css("--band-inner"), kind: "box", value: `${DC.fmt.one(DC.q(m.id, "q01", t))}–${DC.fmt.one(DC.q(m.id, "q99", t))}`, label: "Nominal 98% band (kW)" },
               { value: DC.q(m.id, "score", t) == null ? "Unavailable" : DC.q(m.id, "score", t).toFixed(2) + "×", label: "score / threshold (boundary 1; export cap 99×)" },
             ],
@@ -456,7 +455,7 @@
       for (const row of rows) {
         const chart = el("div", { class: "chart comparison-chart", "data-meter": row.meter.id });
         const links = el("div", { class: "comparison-events" });
-        for (const event of row.events) links.append(el("a", { href: "#investigate/" + event.id, text: `${event.id} · ${DC.CATEGORY_LABEL[event.category] || DC.typeById[event.type]?.label || "Detected event"}${event.id === ev.id ? " (selected)" : ""}` }));
+        for (const event of row.events) links.append(el("a", { href: DC.sectionHref("investigate", event.id), text: `${event.id} · ${DC.CATEGORY_LABEL[event.category] || DC.typeById[event.type]?.label || "Detected event"}${event.id === ev.id ? " (selected)" : ""}` }));
         if (!row.events.length) links.append(el("span", { class: "muted", text: "No overlapping detection from this detector; this does not establish normal operation." }));
         charts.append(el("article", { class: "comparison-row", "data-meter": row.meter.id },
           el("h4", { text: label(row.meter) + (row.meter.id === ev.meter ? " · Selected meter" : "") }), chart,

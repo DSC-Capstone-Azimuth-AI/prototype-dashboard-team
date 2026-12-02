@@ -33,7 +33,14 @@ const hash = id => '#investigate/' + encodeURIComponent('real:' + id);
     assert(Number.isFinite(raw.delta));
     assert.match(await deviation.textContent(), real ? /17\.98 kW above expected.*131\.03 kW.*113\.05 kW/ : /39\.00 kW above expected.*55\.00 kW.*16\.00 kW/);
     assert(Math.abs(Number(await deviation.locator('.v').getAttribute('title')) - raw.delta) < 1e-9);
-    assert.equal(await deviation.locator('.metric-icon[aria-hidden="true"]').count(), 1);
+    assert.equal(await page.locator('#real-score-chart svg').isVisible(), true);
+    const cursor = page.locator('#real-event-chart input[type="range"]');
+    await cursor.press('ArrowLeft');
+    const cursorHours = await page.locator('#real-event-chart .crosshair, #real-score-chart .crosshair')
+      .evaluateAll(nodes => nodes.map(node => node.dataset.time));
+    assert.equal(cursorHours.length, 2);
+    assert.equal(cursorHours[0], cursorHours[1]);
+    assert.match(await cursor.getAttribute('aria-valuetext'), /Observed total|No model output/);
     const details = page.locator('[data-detection-details="' + first + '"]');
     assert.equal(await details.evaluate(n => n.open), false);
     await details.locator('summary').click();

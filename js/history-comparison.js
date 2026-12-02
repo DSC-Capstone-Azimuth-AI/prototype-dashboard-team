@@ -45,8 +45,7 @@
     if (r.quality !== 'ok') return 'Unavailable — ' + r.quality.replaceAll('_', ' ') + `; ${r.valid_observations}/${r.expected_slots} valid slots.`;
     return `Observed bin mean ${DC.fmt.kw(r.mean_kw)}; raw-sample min / max ${DC.fmt.kw(r.min_kw)} / ${DC.fmt.kw(r.max_kw)}; ${r.valid_observations}/${r.expected_slots} valid slots.`;
   }
-  let activeHost = null;
-  let products = [], error = '', loading = false, token = 0, mode = 'phases', meter = '', channel = 'Active_Power_A', meters = [], from = '', to = '', cursor = 0;
+  let products = [], mode = 'phases', meter = '', channel = 'Active_Power_A', meters = [], from = '', to = '', cursor = 0;
   const NS = 'http://www.w3.org/2000/svg';
   function svg(tag, attrs, parent) { const n = document.createElementNS(NS, tag); for (const [k,v] of Object.entries(attrs)) n.setAttribute(k,v); parent.append(n); return n; }
   function chart(node, s, result, onCursor) {
@@ -70,21 +69,25 @@
     return t=>{cross.setAttribute('x1',x(t));cross.setAttribute('x2',x(t));};
   }
   function render(host) {
-    activeHost = host;
-    if (H.session && products !== H.session.products) { products = H.session.products; if (products.length && !products.some(d => d.meter_id === meter)) { meter = products[0].meter_id; channel = products[0].channel; meters = [meter]; } }
+    if (products !== H.session.products) {
+      products = H.session.products;
+      if (!products.length) { meter = ''; meters = []; from = ''; to = ''; cursor = 0; }
+      else if (!products.some(d => d.meter_id === meter)) {
+        meter = H.session.selected.meter_id;
+        channel = H.session.selected.channel;
+        meters = [...new Set(products.filter(d => d.channel === channel).map(d => d.meter_id))].slice(0, 3);
+      }
+    }
     DC.clear(host);
     host.append(el('h3',{text:'Synchronized comparisons'}), el('p',{text:'Optional: load separate validated phase-power exports. Compare phases or up to three meters; no phase or meter totals are calculated.'}));
     host.append(el('details',{class:'disclosure',id:'comparison-help'},el('summary',{text:'Need Help?'}),el('p',{text:'Compare phases to inspect A/B/C within one meter. Compare meters to inspect the same phase across devices. Units, resolution and UTC bin alignment must match so readings describe the same interval. Select compatible JSON exports together; only the overlapping time range is shown by default. Dates use America/Los_Angeles, including DST.'}),el('p',{text:'Charts share the same kW scale and time axis. Move over any chart or use the timestamp slider with arrow keys, Home and End to compare the exact same UTC bin across panels. Solid lines show observed bin means; readouts distinguish raw-sample min/max. Shaded gaps remain unavailable: values are never filled, interpolated or changed to zero.'}),el('p',{text:'Similar timing does not establish a shared cause or electrical relationship. We do not know verified parent/child or building relationships, so we do not calculate a combined total. These are observed channels, not detector outputs or confirmed faults. Each product retains its own quality and provenance. Schema validation does not independently reconcile the export against raw data.'})));
-    host.append(el('label',{},el('span',{text:'Choose comparison JSON exports (1–120, maximum 60 MB combined)'}),el('input',{type:'file',id:'comparison-files',multiple:true,accept:'.json,application/json',onchange:async evt=>{
-      const files=Array.from(evt.target.files);if(!files.length)return;const mine=++token;loading=true;error='';products=[];render(host);
-      try{const next=await H.catalog.readFiles(files);if(mine!==token)return;H.session.add(next,"comparison loader");products=H.session.products;meter=H.session.selected.meter_id;channel=H.session.selected.channel;meters=[...new Set(products.filter(d=>d.channel===channel).map(d=>d.meter_id))].slice(0,3);from='';to='';cursor=0;}catch(e){if(mine===token){error=e instanceof SyntaxError?'Comparison file is not valid JSON.':e.message;H.session.failed(error);}}finally{if(mine===token){loading=false;if(DC.state.section==='historical')DC.setState({});else if(activeHost?.isConnected)render(activeHost);}}
-    }})));
-    if(loading)host.append(el('p',{role:'status',text:'Loading comparison exports…'}));
-    if(error)host.append(el('p',{role:'alert',id:'comparison-error',text:error}));
-    if(!products.length)return;
+    if (!products.length) {
+      host.append(el('p', { class: 'empty', text: 'Add compatible exports using the measurements loader above.' }));
+      return;
+    }
     host.append(el('p',{id:'comparison-kind',text:products[0].measurement_kind==='synthetic_fixture'?'Synthetic test fixtures — not actual DERConnect measurements.':'DERConnect historical measurements — no detector outputs; source calibration and electrical relationships remain unverified.'}));
     const controls=el('div',{class:'history-controls'});host.append(controls);
-    function select(label,id,value,options,change){const input=el('select',{id,onchange:evt=>{change(evt.target.value);from='';to='';cursor=0;render(host);host.querySelector('#'+id)?.focus({preventScroll:true});}},options.map(([v,text])=>el('option',{value:v,text})));input.value=value;controls.append(el('label',{},el('span',{text:label}),input));}
+    function select(label,id,value,options,change){const input=el('select',{id,onchange:evt=>{change(evt.target.value);from='';to='';cursor=0;render(host);host.querySelector('#'+id)?.focus({preventScroll:true});}},options.map(([v,text])=>el('option',{value:v,text})));input.value=value;controls.append(el('label',{class:'filter'},el('span',{text:label}),input));}
     select('Comparison mode','comparison-mode',mode,[['phases','Phases within one meter'],['meters','Selected meters — same phase']],v=>{mode=v;});
     const ids=[...new Set(products.map(d=>d.meter_id))];
     if(mode==='phases') select('Comparison meter','comparison-meter',meter,ids.map(id=>[id,id]),v=>{meter=v;});
@@ -94,8 +97,13 @@
       for(const id of ids){const available=products.some(d=>d.meter_id===id&&d.channel===channel);group.append(el('label',{class:'comparison-choice'},el('input',{type:'checkbox',checked:meters.includes(id),disabled:!available||(!meters.includes(id)&&meters.length>=3),'data-comparison-meter':id,onchange:evt=>{meters=evt.target.checked?[...meters,id]:meters.filter(m=>m!==id);from='';to='';cursor=0;render(host);host.querySelector('[data-comparison-meter="'+id+'"]')?.focus({preventScroll:true});}}),el('span',{text:id+(available?'':' — phase export unavailable')})));}
       if(!meters.length){host.append(el('p',{class:'empty',text:'Select a meter with an export for this phase.'}));return;}
     }
-    const result=compare(products,mode,meter,channel,meters,from,to);
-    for(const [label,id,value] of [['From campus date','comparison-from',from],['Through campus date','comparison-to',to]]) controls.append(el('label',{},el('span',{text:label}),el('input',{type:'date',id,value,onchange:evt=>{if(id==='comparison-from')from=evt.target.value;else to=evt.target.value;cursor=0;render(host);host.querySelector('#'+id)?.focus({preventScroll:true});}})));
+    let result;
+    try { result = compare(products, mode, meter, channel, meters, from, to); }
+    catch (error) {
+      host.append(el('p', { role: 'alert', id: 'comparison-error', text: error.message }));
+      return;
+    }
+    for(const [label,id,value] of [['From campus date','comparison-from',from],['Through campus date','comparison-to',to]]) controls.append(el('label',{class:'filter'},el('span',{text:label}),el('input',{type:'date',id,value,onchange:evt=>{if(id==='comparison-from')from=evt.target.value;else to=evt.target.value;cursor=0;render(host);host.querySelector('#'+id)?.focus({preventScroll:true});}})));
     controls.append(el('button',{class:'btn',type:'button',text:'Common export range',onclick:()=>{from='';to='';cursor=0;render(host);}}));
     for(const s of result.series){
       if(!s.data){host.append(el('p',{class:'empty','data-comparison-missing-phase':s.channel,text:`${s.meter} / ${s.channel}: Unavailable — no export loaded.`}));continue;}
@@ -114,6 +122,6 @@
     }
     update(Math.min(cursor,result.times.length-1));
   }
-  function useSharedSelection(comparisonMode='phases'){token++;loading=false;error='';const S=H.session;products=S.products;meter=S.selected.meter_id;channel=S.selected.channel;mode=comparisonMode;meters=comparisonMode==='meters'?[meter,...new Set(products.filter(d=>d.channel===channel&&d.meter_id!==meter).map(d=>d.meter_id))].slice(0,3):[meter];from=S.from;to=S.to;cursor=0;}
+  function useSharedSelection(comparisonMode='phases'){const S=H.session;products=S.products;meter=S.selected.meter_id;channel=S.selected.channel;mode=comparisonMode;meters=comparisonMode==='meters'?[meter,...new Set(products.filter(d=>d.channel===channel&&d.meter_id!==meter).map(d=>d.meter_id))].slice(0,3):[meter];from=S.from;to=S.to;cursor=0;}
   DC.historyComparison={validate,compare,reading,render,useSharedSelection};
 })();

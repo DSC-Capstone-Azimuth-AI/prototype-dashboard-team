@@ -40,7 +40,7 @@
   }
   const direction = { above: 'Above expected', below: 'Below expected', mixed: 'Mixed' };
   const range = rows => H.stamp(rows[0].time) + ' to ' + H.stamp(rows.at(-1).time + A.HOUR);
-  const expectedColor = () => DC.css('--seq-5');
+  const expectedColor = () => DC.css('--expected');
   const candidate = () => DC.css('--accent');
   const fact = (label, value) => el('div', {}, el('dt', { text: label }), el('dd', { text: value }));
   const dateFormat = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
@@ -68,7 +68,7 @@
     requestAnimationFrame(() => document.querySelector('#chronos-event-list button[data-focus-key="' + previous + '"]')?.focus());
   }
 
-  function chart(node, rows, events, selected, onEvent, isContext, focusTime) {
+  function chart(node, rows, events, selected, onEvent, isContext, focusTime, options) {
     const origin = rows[0].time, offset = time => (time - origin) / A.HOUR;
     const last = offset(rows.at(-1).time), byHour = new Map(rows.map(row => [offset(row.time), row]));
     // Add one empty sample per UTC gap so neither lines nor bands bridge missing hours.
@@ -81,51 +81,102 @@
     const xTicks = Array.from({ length: tickCount }, (_, i) => Math.round(last * i / Math.max(1, tickCount - 1)));
     const actual = DC.css('--actual'), expected = expectedColor(), eventColor = candidate();
     const eventIds = new Set(events.map(event => event.id));
-    const series = [{ get: i => byHour.get(i)?.actual, color: actual },
+    const observed = i => byHour.get(i)?.filled === true ? null : byHour.get(i)?.actual;
+    const segments = [];
+    for (const i of samples) {
+      const a = byHour.get(i - 1), b = byHour.get(i);
+      if (a?.actual == null || b?.actual == null || !(a.filled === true || b.filled === true)) continue;
+      segments.push({ from: i - 1, to: i, fromValue: a.actual, toValue: b.actual, color: actual });
+    }
+    const series = [{ get: observed, color: actual },
       { get: i => byHour.get(i)?.q?.q50, color: expected, dash: '5 4', width: 1.7 }];
     const markers = series.flatMap(s => samples.filter(i => s.get(i) != null && s.get(i - 1) == null && s.get(i + 1) == null)
       .map(i => ({ t: i, v: s.get(i), color: s.color })));
+    if (last <= 336) for (const i of samples) {
+      const row = byHour.get(i);
+      if (row?.filled === true && row.actual != null) markers.push({ t: i, v: row.actual, color: actual, shape: 'diamond' });
+    }
     if (Number.isFinite(focusTime)) markers.push({ t: offset(focusTime), v: byHour.get(offset(focusTime))?.actual, color: eventColor, selected: true, shape: 'circle' });
+    const timeLabel = i => {
+      const [day, time] = H.axisStamp(origin + i * A.HOUR);
+      if (last < 24) return time;
+      return last < 72 ? day + ' ' + time.split(' ')[0] : day;
+    };
+    const intervals = events.map(ev => ({ start: offset(ev.start), end: offset(ev.end), color: eventColor, selected: ev.id === selected?.id, event: ev }));
+    const cursor = options.scoreTrack ? DC.charts.linkedCursor(Number.isFinite(focusTime) ? offset(focusTime) : undefined) : null;
+    function readings(i, hit) {
+      const row = byHour.get(i), event = hit?.event || row?.event;
+      const candidateRow = eventIds.has(event?.id) ? [{ label: 'Candidate event', value: event.id }] : [];
+      const title = H.stamp(origin + i * A.HOUR);
+      if (!row) return { title, rows: candidateRow, note: 'No model output for this UTC hour.' };
+      const detection = row.period === 'detection';
+      const power = [{ label: 'Observed total', value: kw(row.actual), color: actual },
+        { label: 'Expected total (median)', value: kw(row.q?.q50), color: expected, kind: 'dash' }];
+      const details = power.slice();
+      if (showBand && row.q?.q10 != null && row.q?.q90 != null) details.push({ label: 'Nominal 80% interval', value: kw(row.q.q10) + ' to ' + kw(row.q.q90) });
+      if (detection) details.push({ label: 'Raw score / threshold', value: score(row.score) + ' / ' + score(row.threshold) });
+      if (detection && row.flag) details.push({ label: 'Detector flag', value: 'Flagged hour' });
+      details.push(...candidateRow);
+      const calendarRow = DC.calendar.tooltipRow(row.day);
+      if (calendarRow) details.push(calendarRow);
+      const observation = row.filled ? 'Interpolated observation' : row.actual === null ? 'Observation unavailable' : row.filled === null ? 'Interpolation status unavailable' : 'Measured observation';
+      const period = detection ? 'Detection' : row.period === 'calibration' ? 'Assumed-normal calibration' : 'Detector output unavailable';
+      return { title, rows: details, note: period + ' · ' + observation,
+        quick: { title, rows: [...power, ...candidateRow], note: row.filled !== false || row.actual === null ? observation : '' } };
+    }
     DC.charts.timeSeries(node, {
-      t0: 0, t1: last + 1, centerBins: true, height: isContext ? 235 : 300, samples, xTicks,
+      t0: 0, t1: last + 1, centerBins: true, height: options.height || (isContext ? 340 : 300), samples, xTicks,
+      yLabel: 'kW', readout: options.readout !== false, openReadout: events.length > 0, readoutStart: Number.isFinite(focusTime) ? offset(focusTime) : undefined,
+      cursor, inspect: options.inspect, containTooltip: true,
+      tooltip: readings,
+      hoverTooltip: options.inspect || options.scoreTrack ? (i, hit) => {
+        const reading = readings(i, hit);
+        return reading.quick || reading;
+      } : undefined,
       ariaLabel: isContext ? 'Hourly total power around the selected candidate anomaly' : 'Observed and expected hourly total active power in kW',
-      xFormat: i => {
-        const [day, time] = H.axisStamp(origin + i * A.HOUR);
-        if (last < 24) return time;
-        return last < 72 ? day + ' ' + time.split(' ')[0] : day;
-      },
-      series, markers,
-      shade: [...DC.calendar.shades(rows, offset),
-        ...(Number.isFinite(focusTime) ? [{ start: offset(focusTime), end: offset(focusTime) + 1, color: eventColor, label: 'Flagged reading' }] : [])],
+      xFormat: timeLabel,
+      series, markers, segments,
+      shade: [
+        ...samples.flatMap((i, n) => n && !byHour.has(i) ? [{ start: i, end: samples[n + 1] ?? i + 1, color: DC.css('--surface-3'), opacity: .7 }] : []),
+        ...DC.calendar.shades(rows, offset),
+        ...(!options.scoreTrack && Number.isFinite(focusTime) ? [{ start: offset(focusTime), end: offset(focusTime) + 1, color: eventColor, label: 'Flagged reading' }] : [])],
       band: showBand ? [{ lo: i => byHour.get(i)?.q?.q10, hi: i => byHour.get(i)?.q?.q90, color: DC.css('--band-inner') }] : [],
-      intervals: events.map(ev => ({ start: offset(ev.start), end: offset(ev.end), color: eventColor, selected: ev.id === selected?.id, event: ev })),
+      intervals,
       onClick: !onEvent || !events.length ? undefined : (i, hit) => {
         const ev = hit?.event || byHour.get(i)?.event;
         if (eventIds.has(ev?.id)) onEvent(ev);
       },
-      tooltip: i => {
-        const row = byHour.get(i);
-        if (!row) return { title: H.stamp(origin + i * A.HOUR), rows: [], note: 'No model output for this UTC hour.' };
-        const detection = row.period === 'detection';
-        const details = [{ label: 'Observed total', value: kw(row.actual), color: actual },
-          { label: 'Expected total (median)', value: kw(row.q?.q50), color: expected, kind: 'dash' }];
-        if (showBand && row.q?.q10 != null && row.q?.q90 != null) details.push({ label: 'Nominal 80% interval', value: kw(row.q.q10) + ' to ' + kw(row.q.q90) });
-        if (detection) details.push({ label: 'Raw score / threshold', value: score(row.score) + ' / ' + score(row.threshold) });
-        if (detection && row.flag) details.push({ label: 'Detector flag', value: 'Flagged hour' });
-        if (eventIds.has(row.event?.id)) details.push({ label: 'Candidate event', value: row.event.id });
-        const calendarRow = DC.calendar.tooltipRow(row.day);
-        if (calendarRow) details.push(calendarRow);
-        const observation = row.filled ? 'Interpolated observation' : row.actual === null ? 'Observation unavailable' : row.filled === null ? 'Interpolation status unavailable' : 'Measured observation';
-        const period = detection ? 'Detection' : row.period === 'calibration' ? 'Assumed-normal calibration' : 'Detector output unavailable';
-        return { title: H.stamp(row.time), rows: details, note: period + ' · ' + observation };
-      },
     });
+    if (options.scoreTrack && options.scoreTrack.isConnected) {
+      const detection = i => {
+        const row = byHour.get(i);
+        return row?.period === 'detection' ? row : null;
+      };
+      if (!rows.some(row => row.period === 'detection' && (row.score != null || row.threshold != null))) {
+        DC.clear(options.scoreTrack).append(el('p', { class: 'empty', text: 'Raw detection score and threshold unavailable in this window.' }));
+        return;
+      }
+      const rawColor = DC.css('--actual'), thresholdColor = expectedColor();
+      DC.charts.timeSeries(options.scoreTrack, {
+        t0: 0, t1: last + 1, centerBins: true, height: 145, samples, xTicks, xFormat: timeLabel, intervals, cursor, containTooltip: true,
+        ariaLabel: 'Raw detector score and exported threshold', yFormat: v => v === 0 ? '0' : Number(v.toPrecision(2)).toString(),
+        series: [{ get: i => detection(i)?.score, color: rawColor }, { get: i => detection(i)?.threshold, color: thresholdColor, dash: '5 4', width: 1.5 }],
+        markers: samples.filter(i => detection(i)?.flag && detection(i)?.score != null).map(i => ({
+          t: i, v: detection(i).score, color: eventColor, shape: 'diamond',
+        })),
+        tooltip: i => ({ title: H.stamp(origin + i * A.HOUR), rows: [
+          { label: 'Raw score', value: score(detection(i)?.score) }, { label: 'Exported threshold', value: score(detection(i)?.threshold) },
+          { label: 'Flag', value: detection(i)?.flag === true ? 'Flagged' : detection(i)?.flag === false ? 'Clear' : 'Unavailable' },
+        ] }),
+      });
+    }
+
   }
 
-  function appendChart(parent, id, rows, events, selected, onEvent, isContext = false, focusTime = null) {
+  function appendChart(parent, id, rows, events, selected, onEvent, isContext = false, focusTime = null, options = {}) {
     const node = el('div', { class: 'chart', id });
     parent.append(node);
-    requestAnimationFrame(() => { if (node.isConnected) chart(node, rows, events, selected, onEvent, isContext, focusTime); });
+    requestAnimationFrame(() => { if (node.isConnected) chart(node, rows, events, selected, onEvent, isContext, focusTime, options); });
   }
 
   function rangeControls(view, from, to) {
@@ -244,16 +295,19 @@
 
   function eventTable(events, selected, view, options = {}) {
     const compact = options.compact === true;
-    const headings = ['Start', 'Duration', 'Usage difference (kW)', 'Status', 'Action'];
+    const headings = [...(compact ? ['Meter'] : []), 'Start', 'Duration', 'Power difference at score peak (kW)', 'Status', 'Action'];
     const head = el('thead', {}, el('tr', {}, headings.map(text => el('th', { scope: 'col', text,
-      title: text === 'Usage difference (kW)' ? usageHelp : null }))));
+      class: compact && ['Duration', 'Power difference at score peak (kW)'].includes(text) ? 'num' : '',
+      title: text === 'Power difference at score peak (kW)' ? usageHelp : null }))));
     const body = el('tbody', {}, events.map(event => {
       const active = event.id === selected?.id;
       const time = el('time', { datetime: new Date(event.start).toISOString(), title: H.stamp(event.start), text: H.axisStamp(event.start).join(' · ') });
       const difference = usageDifference(event);
-      const cells = [el('td', {}, DC.realAnomalies.eventLink(event, time),
-        compact ? el('div', { class: 'muted', text: event.meter }) : null, DC.calendar.tag(event)),
-        el('td', { text: event.duration + ' h' }), el('td', { text: usageText(difference), title: difference === null ? 'Unavailable' : difference + ' kW · actual minus expected' }),
+      const cells = [...(compact ? [el('td', { class: 'queue-meter', text: event.meter })] : []),
+        el('td', {}, DC.realAnomalies.eventLink(event, time), DC.calendar.tag(event)),
+        el('td', { class: compact ? 'num' : '', text: event.duration + ' h' }),
+        el('td', { class: compact ? 'num' : '', 'data-score-peak-delta': difference, title: usageText(difference) },
+          compact ? deviationCell(difference, options.deviationMax) : usageText(difference)),
         el('td', {}, el('span', { class: 'status', title: 'Saved operator review status in this browser only',
           text: DC.realReview.statusLabel(options.statuses ? options.statuses.get(event.id) : DC.realReview.savedStatus(S.bundle.reviewIdentity, event)) })),
         el('td', {}, el('button', { type: 'button', class: 'btn', 'aria-pressed': String(active), 'aria-label': 'Inspect event on ' + H.stamp(event.start),
@@ -262,9 +316,20 @@
     }));
     const wrapper = el('div', { class: 'table-wrap chronos-event-table', tabindex: '0', role: 'region', 'aria-label': 'Candidate event table',
       onscroll: event => { view.logTop = event.currentTarget.scrollTop; } },
-      el('table', { id: options.id || 'chronos-event-list' }, head, body));
+      el('table', { id: options.id || 'chronos-event-list', class: compact ? 'candidate-queue' : '',
+        'aria-describedby': compact ? 'real-event-usage-help' : null }, head, body));
     requestAnimationFrame(() => { if (wrapper.isConnected) wrapper.scrollTop = view.logTop; });
     return wrapper;
+  }
+  function deviationCell(value, max) {
+    if (value === null) return el('span', { class: 'muted', text: 'Unavailable' });
+    const width = Math.abs(value) / max * 50;
+    const mark = value === 0 ? null : el('span', { class: 'deviation-bar ' + (value < 0 ? 'below' : 'above') });
+    if (mark) mark.style.width = width + '%';
+    const magnitude = Math.abs(value);
+    const text = (value < 0 ? '−' : value > 0 ? '+' : '') + (magnitude && magnitude < .005 ?
+      magnitude.toExponential(2) : magnitude.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) + ' kW';
+    return el('div', { class: 'deviation-cell' }, el('span', { class: 'deviation-track', 'aria-hidden': 'true' }, mark), el('span', { text }));
   }
 
   function anomalies(meter, all, selected, view) {
@@ -342,11 +407,11 @@
     const [from, to] = bounds(all, view);
     const scope = view.preset === 'full' ? all : S.bundle.select(meter, from, to);
     const selected = all.events.find(event => event.id === S.state.selected);
-    root.append(metrics(scope, from, to), analysis(view, scope, all, selected, from, to), anomalies(meter, all, selected, view));
+    root.append(analysis(view, scope, all, selected, from, to), metrics(scope, from, to), anomalies(meter, all, selected, view));
     return provenance(scope);
   }
 
   DC.chronosBuildings = { start, notice, fallback, append, full, eventCount, period, appendChart, provenance, eventTable, usageHelp,
-    usageLabel: event => usageText(usageDifference(event)),
+    usageDifference, usageLabel: event => usageText(usageDifference(event)),
     get showBand() { return showBand; }, get bundle() { return S.bundle; } };
 })();

@@ -16,7 +16,7 @@
   const tipEl = DC.el("div", { class: "tooltip", role: "tooltip" });
   document.body.append(tipEl);
   const tip = {
-    show(evt, content) {
+    show(evt, content, bounds) {
       DC.clear(tipEl);
       if (content.title) tipEl.append(DC.el("div", { class: "tt-title", text: content.title }));
       for (const r of content.rows || []) {
@@ -27,19 +27,30 @@
       }
       if (content.note) tipEl.append(DC.el("div", { class: "tt-note", text: content.note }));
       tipEl.classList.add("show");
-      tip.move(evt);
+      tip.move(evt, bounds);
     },
-    move(evt) {
-      const pad = 14, w = tipEl.offsetWidth, h = tipEl.offsetHeight;
-      let x = evt.clientX + pad, y = evt.clientY + pad;
-      if (x + w > window.innerWidth - 8) x = evt.clientX - w - pad;
-      if (y + h > window.innerHeight - 8) y = evt.clientY - h - pad;
-      tipEl.style.left = Math.max(8, x) + "px";
-      tipEl.style.top = Math.max(8, y) + "px";
+    move(evt, bounds) {
+      const edge = 8, gap = 14;
+      const left = Math.max(edge, (bounds?.left ?? 0) + edge);
+      const top = Math.max(edge, (bounds?.top ?? 0) + edge);
+      const right = Math.min(document.documentElement.clientWidth, bounds?.right ?? Infinity) - edge;
+      const bottom = Math.min(window.innerHeight, bounds?.bottom ?? Infinity) - edge;
+      if (right - left < 140 || bottom <= top) { tip.hide(); return; }
+      tipEl.style.maxWidth = Math.min(320, right - left) + "px";
+      const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+      if (h > bottom - top) { tip.hide(); return; }
+      const place = (point, size, low, high) => {
+        const preferred = point + gap + size <= high ? point + gap : point - gap - size;
+        return Math.max(low, Math.min(high - size, preferred));
+      };
+      tipEl.style.left = place(evt.clientX, w, left, right) + "px";
+      tipEl.style.top = place(evt.clientY, h, top, bottom) + "px";
     },
     hide() { tipEl.classList.remove("show"); },
   };
   window.addEventListener("scroll", () => tip.hide(), { passive: true });
+  window.addEventListener("resize", () => tip.hide(), { passive: true });
+  document.addEventListener("keydown", event => { if (event.key === "Escape") tip.hide(); });
 
   // ---------- scales & ticks ----------
   function niceTicks(min, max, count = 5) {
@@ -49,8 +60,8 @@
     const err = step0 / mag;
     const step = (err >= 7.5 ? 10 : err >= 3.5 ? 5 : err >= 1.5 ? 2 : 1) * mag;
     const ticks = [];
-    for (let v = Math.ceil(min / step) * step; v <= max + step * 1e-9; v += step) ticks.push(+v.toFixed(10));
-    if (!ticks.length || ticks[ticks.length - 1] < max - step * 1e-9) ticks.push(+((ticks.length ? ticks[ticks.length - 1] : Math.floor(min / step) * step) + step).toFixed(10));
+    for (let v = Math.ceil(min / step) * step; v <= max + step * 1e-9; v += step) ticks.push(Number(v.toPrecision(13)));
+    if (!ticks.length || ticks[ticks.length - 1] < max - step * 1e-9) ticks.push(Number(((ticks.length ? ticks[ticks.length - 1] : Math.floor(min / step) * step) + step).toPrecision(13)));
     return ticks;
   }
   const linear = (d0, d1, r0, r1) => {
@@ -92,7 +103,7 @@
     cursorCleanups.delete(el);
     DC.clear(el);
     const W = width(el), H = o.height || 240;
-    const m = { l: o.compact ? 4 : 48, r: o.compact ? 4 : 12, t: o.compact ? 4 : 8, b: o.compact ? 4 : 22 };
+    const m = { l: o.compact ? 4 : 48, r: o.compact ? 4 : 12, t: o.compact ? 4 : o.yLabel ? 20 : 8, b: o.compact ? 4 : 22 };
     const iw = W - m.l - m.r, ih = H - m.t - m.b;
     const t0 = o.t0, t1 = Math.max(o.t0 + 1, o.t1);
     const ts = o.samples || [];
@@ -104,6 +115,7 @@
     for (const s of o.series || []) for (const t of ts) take(s.get(t));
     for (const b of o.band || []) for (const t of ts) { take(b.lo(t)); take(b.hi(t)); }
     for (const h of o.hlines || []) take(h.y);
+    for (const segment of o.segments || []) { take(segment.fromValue); take(segment.toValue); }
     for (const mk of o.markers || []) if (mk.t >= t0 && mk.t < t1) take(mk.v);
     if (o.yMin != null) lo = Math.min(lo, o.yMin);
     if (o.yMax != null) hi = Math.max(hi, o.yMax);
@@ -140,8 +152,8 @@
         tx.textContent = yFmt(v);
       }
       if (o.yLabel) {
-        const tx = S("text", { x: m.l - 6, y: m.t - 0 + 1, "text-anchor": "end", "font-size": 10 }, gy);
-        tx.textContent = "";
+        const tx = S("text", { x: m.l - 6, y: 12, "text-anchor": "end", "font-size": 12 }, gy);
+        tx.textContent = o.yLabel;
       }
       const gx = S("g", { class: "ax" }, svg);
       S("line", { x1: m.l, x2: m.l + iw, y1: m.t + ih, y2: m.t + ih }, gx);
@@ -220,6 +232,11 @@
       if (d) S("path", { d, fill: "none", stroke: s.color, "stroke-width": s.width || 2, "stroke-dasharray": s.dash || null, "stroke-linejoin": "round", "stroke-linecap": "round", opacity: s.opacity || 1 }, svg);
     }
 
+    for (const segment of o.segments || []) {
+      S("line", { x1: x(segment.from), x2: x(segment.to), y1: y(segment.fromValue), y2: y(segment.toValue),
+        stroke: segment.color, "stroke-width": 1.5, "stroke-dasharray": "2 3" }, svg);
+    }
+
     // point markers with surface ring
     const surface = DC.css("--surface");
     for (const mk of o.markers || []) {
@@ -233,7 +250,10 @@
     // interaction
     if (o.tooltip || o.onClick || o.cursor) {
       const cross = S("line", { class: "crosshair", y1: m.t, y2: m.t + ih, opacity: 0 }, svg);
-      if (o.cursor) cursorCleanups.set(el, o.cursor.subscribe(t => {
+      const dots = o.inspect ? o.series.map(series => S("circle", { r: 4, fill: surface,
+        stroke: series.color, "stroke-width": 2, visibility: "hidden", "pointer-events": "none" }, svg)) : [];
+      const subscriptions = [];
+      if (o.cursor) subscriptions.push(o.cursor.subscribe(t => {
         const visible = Number.isFinite(t) && t >= t0 && t < t1;
         cross.setAttribute("opacity", visible ? 1 : 0);
         if (visible) { cross.setAttribute("x1", x(t)); cross.setAttribute("x2", x(t)); cross.setAttribute("data-time", t); }
@@ -242,7 +262,7 @@
       overlay.style.cursor = o.onClick ? "pointer" : "crosshair";
       const locate = (evt) => {
         const rect = svg.getBoundingClientRect();
-        const px = evt.clientX - rect.left, py = evt.clientY - rect.top;
+        const px = (evt.clientX - rect.left) * W / rect.width, py = (evt.clientY - rect.top) * H / rect.height;
         const t = Math.max(t0, Math.min(t1 - 1, Math.round(x.invert(px))));
         let hitMarker = null, best = 12;
         for (const mk of o.markers || []) {
@@ -251,19 +271,75 @@
           if (dist < best) { best = dist; hitMarker = mk; }
         }
         const hitIv = (o.intervals || []).find((iv) => t >= iv.start && t < iv.end);
-        return { t, px, hit: hitMarker || hitIv || null };
+        return { t, px, hit: hitIv || hitMarker || null };
       };
-      overlay.addEventListener("mousemove", (evt) => {
-        const { t, hit } = locate(evt);
+      const move = t => {
         if (o.cursor) o.cursor.set(t);
         else { cross.setAttribute("x1", x(t)); cross.setAttribute("x2", x(t)); cross.setAttribute("opacity", 1); }
+        cross.setAttribute("data-time", t);
+        dots.forEach((dot, i) => {
+          const value = o.series[i].get(t);
+          const visible = Number.isFinite(value);
+          dot.setAttribute("visibility", visible ? "visible" : "hidden");
+          if (visible) { dot.setAttribute("cx", x(t)); dot.setAttribute("cy", y(value)); }
+        });
+      };
+      let read;
+      if (o.readout && o.tooltip && !o.compact) {
+        const start = Math.max(t0, Math.min(t1 - 1, o.cursor?.get() ?? o.readoutStart ?? t0));
+        const slider = DC.el("input", { type: "range", min: t0, max: t1 - 1, step: 1, value: start,
+          "aria-label": (o.ariaLabel || "Chart") + " timestamp", "data-focus-key": (o.ariaLabel || "Chart") + "-timestamp" });
+        const output = DC.el("output", { class: "chart-reading", "aria-live": "off" });
+        const open = o.onClick && o.openReadout ? DC.el("button", { type: "button", class: "btn chart-open-event", text: "Open selected event" }) : null;
+        const intervalAt = t => (o.intervals || []).find(iv => t >= iv.start && t < iv.end);
+        read = t => {
+          if (!Number.isFinite(t) || t < t0 || t >= t1) return;
+          const interval = intervalAt(t);
+          const value = o.tooltip(t, interval);
+          slider.value = t;
+          if (open) open.disabled = !interval;
+          if (!value) return;
+          const parts = (value.rows || []).map(row => row.label + " " + row.value);
+          const text = [value.title, ...parts, value.note].filter(Boolean).join(" · ");
+          slider.setAttribute("aria-valuetext", text);
+          output.textContent = text;
+        };
+        slider.addEventListener("input", () => { const t = Number(slider.value); move(t); if (!o.cursor) read(t); });
+        if (open) open.addEventListener("click", () => {
+          const t = Number(slider.value), interval = intervalAt(t);
+          if (interval) o.onClick(t, interval);
+        });
+        el.append(DC.el("div", { class: "chart-inspector" }, DC.el("label", {}, DC.el("span", { text: "Inspect timestamp" }), slider), open, output));
+        if (o.cursor) subscriptions.push(o.cursor.subscribe(read));
+        else read(start);
+      }
+      if (subscriptions.length) cursorCleanups.set(el, () => subscriptions.forEach(unsubscribe => unsubscribe()));
+      overlay.addEventListener("pointerdown", evt => {
+        if (evt.pointerType !== "touch" || !read) return;
+        const { t } = locate(evt);
+        move(t);
+        if (!o.cursor) read(t);
+      });
+      overlay.addEventListener("pointermove", (evt) => {
+        if (evt.pointerType === "touch") return;
+        const { t, hit } = locate(evt);
+        if (o.inspect) overlay.style.cursor = hit?.event && o.onClick ? "pointer" : "crosshair";
+        move(t);
+        if (read && !o.cursor) read(t);
         if (o.tooltip) {
-          const c = o.tooltip(t, hit);
-          if (c) tip.show(evt, c); else tip.hide();
+          const c = (o.hoverTooltip || o.tooltip)(t, hit);
+          if (c) tip.show(evt, c, o.containTooltip ? svg.getBoundingClientRect() : undefined);
+          else tip.hide();
         }
       });
-      overlay.addEventListener("mouseleave", () => { if (!o.cursor) cross.setAttribute("opacity", 0); tip.hide(); });
-      if (o.onClick) overlay.addEventListener("click", (evt) => { const { t, hit } = locate(evt); o.onClick(t, hit); });
+      overlay.addEventListener("pointerleave", () => {
+        if (!o.cursor && !o.inspect) cross.setAttribute("opacity", 0);
+        tip.hide();
+      });
+      if (o.onClick) overlay.addEventListener("click", (evt) => {
+        if (o.inspect && (evt.pointerType === "touch" || evt.sourceCapabilities?.firesTouchEvents)) return;
+        const { t, hit } = locate(evt); o.onClick(t, hit);
+      });
     }
     return { x, y, svg };
   }
@@ -316,15 +392,18 @@
     DC.clear(el);
     const rows = o.rows, cols = o.cols;
     if (!rows.length || !cols.length) { el.append(DC.el("div", { class: "empty", text: "No data in the current filters." })); return; }
-    const W = width(el);
     const labelW = o.labelW || 150, top = o.groupLabels ? 4 : 2, bottom = 20;
+    const available = width(el);
+    const touch = o.touchCells && available < 480;
+    const W = touch ? Math.max(available, labelW + cols.length * 26 + 4) : available;
     const cw = Math.max(2, (W - labelW - 4) / cols.length);
-    const ch = o.cellH || 18, gap = cw > 8 ? 2 : 1;
+    const gap = cw > 8 ? 2 : 1, ch = Math.max(o.cellH || 18, touch ? 24 + gap : 0);
     let groupGaps = 0;
     rows.forEach((r, i) => { if (i && o.groupBy && rows[i - 1][o.groupBy] !== r[o.groupBy]) groupGaps += 8; });
     const H = top + rows.length * ch + groupGaps + bottom;
-    const svg = S("svg", { width: W, height: H, role: "img", "aria-label": o.ariaLabel || "Heatmap" });
+    const svg = S("svg", { width: W, height: H, role: o.onClick ? "group" : "img", "aria-label": o.ariaLabel || "Heatmap" });
     el.append(svg);
+    const targets = [];
     let yoff = top;
     rows.forEach((r, ri) => {
       if (ri && o.groupBy && rows[ri - 1][o.groupBy] !== r[o.groupBy]) yoff += 8;
@@ -347,7 +426,38 @@
             rect.addEventListener("mousemove", (e) => tip.show(e, cell.tooltip));
             rect.addEventListener("mouseleave", () => tip.hide());
           }
-          if (o.onClick && cell.clickable !== false) rect.addEventListener("click", () => o.onClick(r, c, cell));
+          if (o.onClick && cell.clickable !== false) {
+            const activate = () => o.onClick(r, c, cell);
+            const index = targets.length;
+            const label = [r.label, c.label, cell.tooltip?.title, ...(cell.tooltip?.rows || []).map(item => item.label + " " + item.value)].filter(Boolean).join(" · ");
+            targets.push({ rect, row: ri, column: ci });
+            rect.setAttribute("role", "button");
+            rect.setAttribute("aria-label", label);
+            rect.setAttribute("tabindex", index === 0 ? 0 : -1);
+            rect.addEventListener("click", activate);
+            rect.addEventListener("focus", () => {
+              if (!cell.tooltip) return;
+              const box = rect.getBoundingClientRect();
+              tip.show({ clientX: box.right, clientY: box.bottom }, cell.tooltip);
+            });
+            rect.addEventListener("blur", tip.hide);
+            rect.addEventListener("keydown", event => {
+              let target;
+              if (event.key === "Enter" || event.key === " ") { event.preventDefault(); activate(); return; }
+              if (event.key === "Home") target = targets[0];
+              if (event.key === "End") target = targets.at(-1);
+              if (event.key === "ArrowLeft") target = targets[index - 1];
+              if (event.key === "ArrowRight") target = targets[index + 1];
+              if (event.key === "ArrowUp") target = targets.findLast(item => item.row < ri && item.column === ci);
+              if (event.key === "ArrowDown") target = targets.find(item => item.row > ri && item.column === ci);
+              if (target) {
+                event.preventDefault();
+                rect.setAttribute("tabindex", -1);
+                target.rect.setAttribute("tabindex", 0);
+                target.rect.focus();
+              }
+            });
+          }
         }
       });
       yoff += ch;

@@ -12,9 +12,8 @@
     }
     const [t0, t1] = DC.range();
     root.append(el("div", { class: "section-head" },
-      el("div", { class: "section-eyebrow", text: "Research & validation" }),
       el("h2", { id: "h-models", text: "Detection Quality" }),
-      el("p", { text: "How well each detector finds the injected synthetic events, how often it raises false alarms on normal behaviour, and the evidence behind each threshold. Settings were chosen on a separate development campus and locked before this test." })));
+      el("p", { text: "Synthetic evaluation of injected events, false alarms in simulated normal operation, and detector thresholds. Settings were chosen on a separate simulated development campus and locked before this test." })));
     root.append(el("p", { class: "note-box", text: "Research view: detector comparison metrics describe the full synthetic evaluation run. Time and scope filters affect diagnostic panels, not the comparison denominators. Unmatched detections are evaluation outcomes, not verified operational false alarms." }));
     const grid = el("div", { class: "grid cols-12" });
     root.append(grid);

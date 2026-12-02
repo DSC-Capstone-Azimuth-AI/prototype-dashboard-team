@@ -52,7 +52,7 @@ const fixture = name => path.join(__dirname, 'fixtures', name);
     assert.equal(await page.locator('#upload-meter').inputValue(), 'M-102');
     await shot(page, 'upload-valid-dark');
     await page.click('#theme-toggle');
-    await page.locator('.tabs a[data-section="overview"]').click();
+    await page.locator('.tabs a[data-section="research"]').click();
     await page.waitForFunction(() => DC.state.section === 'overview' && document.querySelector('#sec-overview .kpi'));
     assert.equal(await page.locator('#filters').isVisible(), true);
     assert.equal(await page.locator('#data-banner').isVisible(), true);

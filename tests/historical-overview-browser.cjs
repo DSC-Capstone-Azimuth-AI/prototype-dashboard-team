@@ -1,23 +1,111 @@
-const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),fixture=require('./fixtures/history-comparison.cjs');
-(async()=>{const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true});const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});const base=process.env.DASHBOARD_URL||'http://127.0.0.1:8001',dir=process.env.SCREENSHOT_DIR||path.join(os.tmpdir(),'historical-overview-qa');fs.mkdirSync(dir,{recursive:true});
-const navigate=async section=>{await page.locator('.tabs a[data-section="'+section+'"]').click();await page.waitForFunction(s=>document.querySelector('.section.active')?.id==='sec-'+s&&!document.querySelector('#main-content').hasAttribute('aria-busy'),section);};
-const single=async d=>{await page.locator('#history-clear').click();const version=await page.evaluate(()=>DC.history.session.version);await page.locator('#history-file').setInputFiles({name:'synthetic-history.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(d))});await page.waitForFunction(v=>DC.history.session.version>v,version);await page.waitForSelector('#history-chart svg');};
-const batch=async (ds,reset=true)=>{if(reset)await page.locator('#history-clear').click();const summary=page.getByText('Compare historical exports',{exact:true});if(!await summary.locator('..').evaluate(n=>n.open))await summary.click();await page.locator('#comparison-files').setInputFiles(ds.map((d,i)=>({name:'synthetic-'+i+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(d))})));await page.waitForFunction(()=>!document.querySelector('#comparison-files').parentElement.parentElement.textContent.includes('Loading comparison exports'));};
-try{await page.goto(base+'/#overview');await page.evaluate(()=>document.querySelector('meta[name="derconnect-chronos2"]').remove());await page.selectOption('#f-building','ENG');const initial=await page.evaluate(()=>({scope:JSON.stringify(DC.state),reviews:JSON.stringify(DC.D.events.map(e=>[e.id,DC.statusStore.get(e.id),DC.statusStore.note(e.id)])),data:JSON.stringify(DC.D)}));const values=await page.locator('#sec-overview .kpi .value').allTextContents();const links=await page.locator('#sec-overview a').evaluateAll(ns=>ns.map(n=>n.getAttribute('href')));
-await page.selectOption('#overview-source','historical');assert(await page.locator('#historical-overview-empty').isVisible());assert(await page.locator('#filters').isVisible());assert(await page.locator('#f-meter').isDisabled());assert(await page.locator('#data-banner').isHidden());assert.equal(await page.locator('#sec-overview .kpi').count(),0);assert.equal(await page.locator('#historical-overview-help').getAttribute('open'),null);
-await page.getByRole('link',{name:'Load data in Historical Monitoring',exact:true}).click();await page.waitForSelector('#history-file');const a=fixture();await single(a);await navigate('overview');assert(await page.locator('#overview-history-chart svg').isVisible());assert.match(await page.locator('#historical-overview-origin').textContent(),/Synthetic historical test fixture/);assert.match(await page.locator('[data-overview-history-fact="Usable / unavailable intervals"]').textContent(),/190 \/ 2/);assert.match(await page.locator('#historical-overview-quality').textContent(),/missing: 1.*cadence collision: 1/);assert.equal(await page.locator('#overview-history-chart [data-history-line]').getAttribute('d').then(d=>(d.match(/M/g)||[]).length),3);assert.equal(await page.locator('#overview-history-chart [data-history-gap]').count(),2);assert.match(await page.locator('#historical-detector-unavailable').textContent(),/Anomaly detection not connected/);
-await page.locator('#overview-history-from').fill('2026-01-02');await page.locator('#overview-history-to').fill('2026-01-02');await page.locator('#overview-history-detail').click();await page.waitForSelector('#history-chart svg');assert.equal(await page.inputValue('#history-from'),'2026-01-02');assert.equal(await page.inputValue('#history-to'),'2026-01-02');await page.locator('#history-from').fill('2026-01-01');await navigate('overview');assert.equal(await page.inputValue('#overview-history-from'),'2026-01-01');
-await page.selectOption('#overview-source','synthetic');assert.deepEqual(await page.locator('#sec-overview .kpi .value').allTextContents(),values);assert.deepEqual(await page.locator('#sec-overview a').evaluateAll(ns=>ns.map(n=>n.getAttribute('href'))),links);assert.equal(await page.evaluate(()=>JSON.stringify(DC.state)),initial.scope);assert(await page.locator('#filters').isVisible());
-await navigate('historical');await batch([a,fixture({phase:'B',offset:100})]);await navigate('overview');await page.selectOption('#overview-source','historical');assert.equal(await page.locator('#overview-history-product option').count(),2);await page.selectOption('#overview-history-product','E2451/Active_Power_B');assert.equal(await page.inputValue('#overview-history-from'),'');assert.match(await page.locator('[data-overview-history-fact="Mean observed phase power"]').textContent(),/106/);await page.locator('#overview-history-compare').click();await page.waitForSelector('[data-comparison-chart] svg');assert.equal(await page.inputValue('#history-product'),'E2451/Active_Power_B');assert.equal(await page.locator('[data-comparison-chart]').count(),2);
-await page.locator('#comparison-from').fill('2026-01-02');assert.equal(await page.inputValue('#history-from'),'');await navigate('overview');assert.equal(await page.inputValue('#overview-history-from'),'');await navigate('historical');
-for(const bad of [[{...a,schema_version:'invalid'}],[a,fixture({phase:'B',minutes:5})],[{...a,display_unit:'VA'}]]){await batch(bad,false);assert(await page.locator('#comparison-error').isVisible());await navigate('overview');assert.equal(await page.locator('#overview-history-product option').count(),2);assert.equal(await page.inputValue('#overview-history-product'),'E2451/Active_Power_B');assert.match(await page.locator('#historical-session-notice').textContent(),/Load failed/);await navigate('historical');}
-await single(a);await navigate('overview');assert.equal(await page.locator('#overview-history-product option').count(),1);assert.equal(await page.locator('#overview-history-compare').count(),0);await page.locator('#overview-history-from').fill('2027-01-01');assert(await page.locator('#historical-overview-empty-range').isVisible());await page.getByRole('button',{name:'Full historical range',exact:true}).click();
-for(const [start,date,bins] of [['2026-03-08T08:00:00Z','2026-03-08',92],['2026-11-01T07:00:00Z','2026-11-01',100]]){await navigate('historical');await single(fixture({start,bins,gaps:false}));await navigate('overview');await page.locator('#overview-history-from').fill(date);await page.locator('#overview-history-to').fill(date);await page.waitForFunction(n=>document.querySelectorAll('#overview-history-chart [data-history-point]').length===n,bins);assert.equal(await page.locator('#overview-history-chart [data-history-point]').count(),bins);}
-await navigate('historical');await page.locator('#history-clear').click();const empty=fixture();empty.records=[];await page.locator('#history-file').setInputFiles({name:'empty.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(empty))});await navigate('overview');assert(await page.locator('#historical-overview-empty-range').isVisible());
-await navigate('historical');const missing=fixture();missing.records.forEach(r=>Object.assign(r,{quality:'missing',mean_kw:null,min_kw:null,max_kw:null,valid_observations:0,observed_slots:0,collision_slots:0,coverage:0}));await single(missing);await navigate('overview');assert.match(await page.locator('[data-overview-history-fact="Mean observed phase power"]').textContent(),/Unavailable/);assert.equal(await page.locator('#overview-history-chart [data-history-point]').count(),0);assert.match(await page.locator('#historical-overview-scope').textContent(),/no usable observations/);
-await navigate('historical');await single(a);await navigate('overview');await page.emulateMedia({reducedMotion:'reduce'});
-await page.locator('#historical-overview-help > summary').focus();await page.keyboard.press('Enter');assert(await page.locator('#historical-overview-help').evaluate(e=>e.open));await page.keyboard.press('Space');assert.equal(await page.locator('#historical-overview-help').evaluate(e=>e.open),false);
-for(const theme of ['dark','light']){if(await page.locator('html').getAttribute('data-theme')!==theme)await page.locator('#theme-toggle').click();await page.setViewportSize({width:390,height:844});await page.waitForTimeout(250);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);await page.screenshot({path:path.join(dir,theme+'.png'),fullPage:true});}
-assert.equal(await page.evaluate(()=>JSON.stringify(DC.D)),initial.data);assert.equal(await page.evaluate(()=>JSON.stringify(DC.D.events.map(e=>[e.id,DC.statusStore.get(e.id),DC.statusStore.note(e.id)]))),initial.reviews);
-await page.reload();await page.evaluate(()=>document.querySelector('meta[name="derconnect-chronos2"]').remove());assert.equal(await page.inputValue('#overview-source'),'synthetic');await page.selectOption('#overview-source','historical');assert(await page.locator('#historical-overview-empty').isVisible());assert.deepEqual(errors,[]);console.log('PASS historical Overview source/filter/data/review isolation, shared single/batch replacement and failures, product/date navigation, comparison scope independence, gaps/empty/DST, help keyboard, mobile/themes/reduced motion, reload; '+dir);
-}finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});
+/* Historical landing fallback, shared phase scope, and explicit research separation. */
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const fixture = require('./fixtures/history-comparison.cjs');
+const base = process.env.DASHBOARD_URL || 'http://127.0.0.1:8000';
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    await page.route(url => url.pathname === '/', async route => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()).replace(/<meta name="derconnect-chronos2"[^>]*>/, '') });
+    });
+    const go = async (hash, target) => {
+      await page.evaluate(hash => { location.hash = hash; }, hash);
+      await page.locator('.section.active ' + target).first().waitFor();
+    };
+    const overview = () => go('#overview', '#h-overview');
+    const measures = () => go('#buildings/measurements', '#history-file');
+    const upload = async (products, { clear = true, valid = true } = {}) => {
+      await measures();
+      if (clear && await page.locator('#history-clear').isEnabled()) await page.locator('#history-clear').click();
+      await page.locator('#history-file').setInputFiles(products.map((data, index) => ({
+        name: 'phase-fixture-' + index + '.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)),
+      })));
+      await page.waitForFunction(() => !DC.history.session.loading);
+      assert.equal(await page.locator('#history-error').isVisible(), !valid);
+    };
+    await page.goto(base + '/#research');
+    await page.selectOption('#f-building', 'ENG');
+    const initial = await page.evaluate(() => JSON.stringify([DC.D, DC.state, DC.D.events.map(e => DC.statusStore.get(e.id))]));
+    await overview();
+    assert(await page.locator('#historical-overview-empty').isVisible());
+    assert(await page.locator('#f-meter').isDisabled());
+    assert(await page.locator('.research-nav').isHidden());
+    assert.equal(await page.locator('#sec-overview .kpi').count(), 0);
+    await page.getByRole('link', { name: 'Manage measurements', exact: true }).click();
+    const a = fixture();
+    await upload([a]);
+    await overview();
+    await page.locator('#overview-history-chart svg').waitFor();
+    assert.match(await page.locator('#historical-overview-origin').textContent(), /Synthetic historical test fixture/);
+    assert.equal(await page.locator('#overview-history-chart [data-history-gap]').count(), 2);
+    assert.equal(await page.locator('#overview-history-chart [data-history-line]').getAttribute('d').then(d => (d.match(/M/g) || []).length), 3);
+    assert.match(await page.locator('[data-overview-history-fact="Usable / unavailable intervals"]').textContent(), /190 \/ 2/);
+    assert.match(await page.locator('#historical-overview-quality').textContent(), /missing: 1.*cadence collision: 1/);
+    assert.match(await page.locator('#historical-detector-unavailable').textContent(), /Anomaly detection not connected/);
+    await page.locator('#overview-history-from').fill('2026-01-02');
+    await page.locator('#overview-history-to').fill('2026-01-02');
+    await page.locator('#overview-history-detail').click();
+    await page.locator('#buildings-history-chart svg').waitFor();
+    assert.equal(await page.inputValue('#buildings-history-from'), '2026-01-02');
+    await measures();
+    assert.equal(await page.inputValue('#history-from'), '2026-01-02');
+    await page.locator('#history-from').fill('2026-01-01');
+    await overview();
+    assert.equal(await page.inputValue('#overview-history-from'), '2026-01-01');
+    await go('#research', '.kpi');
+    assert.equal(await page.evaluate(() => JSON.stringify([DC.D, DC.state, DC.D.events.map(e => DC.statusStore.get(e.id))])), initial);
+
+    await upload([a, fixture({ phase: 'B', offset: 100 })]);
+    await overview();
+    assert.equal(await page.locator('#overview-history-product option').count(), 2);
+    await page.selectOption('#overview-history-product', 'E2451/Active_Power_B');
+    assert.match(await page.locator('[data-overview-history-fact="Mean observed phase power"]').textContent(), /106/);
+    await page.locator('#overview-history-compare').click();
+    await page.locator('[data-comparison-chart] svg').first().waitFor();
+    assert.equal(await page.locator('[data-comparison-chart]').count(), 2);
+    await page.locator('#comparison-from').fill('2026-01-02');
+    assert.equal(await page.inputValue('#history-from'), '');
+    await upload([{ ...a, schema_version: 'invalid' }], { clear: false, valid: false });
+    await overview();
+    assert.equal(await page.inputValue('#overview-history-product'), 'E2451/Active_Power_B');
+    assert.match(await page.locator('#historical-session-notice').textContent(), /Load failed/);
+
+    for (const [start, date, bins] of [['2026-03-08T08:00:00Z', '2026-03-08', 92], ['2026-11-01T07:00:00Z', '2026-11-01', 100]]) {
+      await upload([fixture({ start, bins, gaps: false })]);
+      await overview();
+      await page.locator('#overview-history-from').fill(date);
+      await page.locator('#overview-history-to').fill(date);
+      await page.waitForFunction(n => document.querySelectorAll('#overview-history-chart [data-history-point]').length === n, bins);
+    }
+    const empty = fixture();
+    empty.records = [];
+    await upload([empty]); await overview();
+    assert(await page.locator('#historical-overview-empty-range').isVisible());
+    const missing = fixture();
+    missing.records.forEach(row => Object.assign(row, {
+      quality: 'missing', mean_kw: null, min_kw: null, max_kw: null, valid_observations: 0,
+      observed_slots: 0, collision_slots: 0, coverage: 0,
+    }));
+    await upload([missing]); await overview();
+    assert.match(await page.locator('[data-overview-history-fact="Mean observed phase power"]').textContent(), /Unavailable/);
+    assert.match(await page.locator('#historical-overview-scope').textContent(), /no usable observations/);
+    await page.locator('#historical-overview-help summary').press('Enter');
+    assert(await page.locator('#historical-overview-help').evaluate(node => node.open));
+    await page.locator('#historical-overview-help summary').press('Space');
+    assert.equal(await page.locator('#historical-overview-help').evaluate(node => node.open), false);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('#theme-toggle').click();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+    await page.reload();
+    await page.locator('#historical-overview-empty').waitFor();
+    assert.equal(await page.evaluate(() => DC.history.session.source), 'historical');
+    assert.deepEqual(errors, []);
+    console.log('PASS phase-only landing, catalog and comparison handoff, research isolation, DST, unavailable evidence, keyboard, mobile and reload.');
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });

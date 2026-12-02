@@ -5,7 +5,7 @@
   const fmt = v => v === null ? 'Unavailable' : DC.fmt.kw(v);
   const redraw = () => DC.setState({});
   const prefix = 'derconnect:';
-  let loading = false, error = '', token = 0, searchText = '', researchOpen = false;
+  let searchText = '', researchOpen = false;
   const isRoute = id => typeof id === 'string' && id.startsWith(prefix) && /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(id.slice(prefix.length));
   const href = meter => '#buildings/' + encodeURIComponent(prefix + meter);
   function entries() {
@@ -58,36 +58,19 @@
       DC.$$('text', node).forEach(tx => { const match = tx.textContent.match(/^\+(\d+) h$/); if (match) tx.textContent = match[1].padStart(2, '0') + ':00'; else if (tx.textContent === 'onset') tx.textContent = '00:00'; });
     });
   }
-  function controls(root) {
-    root.classList.add('real-buildings-controls');
-    model.start();
-  }
   function advanced() {
     const root = el('div', { class: 'buildings-management' });
     const sources = S.products.flatMap(d => d.source_exports).filter(d => d.records.length);
     const first = sources.length ? sources.reduce((a, d) => a < d.start_utc ? a : d.start_utc, sources[0].start_utc) : '';
     const last = sources.length ? sources.reduce((a, d) => a > d.records.at(-1).timestamp_utc ? a : d.records.at(-1).timestamp_utc, sources[0].records.at(-1).timestamp_utc) : '';
     if (first && !S.from && !S.to) S.scope(H.localDay(first), H.localDay(last));
-    const upload = el('div', { class: 'buildings-export-upload' });
-    upload.append(el('label', { for: 'buildings-history-files', text: 'Phase measurement JSON exports' }),
-      el('div', { class: 'buildings-control-actions' },
-      el('input', { type: 'file', multiple: true, accept: '.json,application/json', id: 'buildings-history-files', 'aria-label': 'Add DERCONNECT JSON exports', onchange: async evt => {
-        const files = Array.from(evt.target.files); if (!files.length) return;
-        const mine = ++token; loading = true; error = ''; redraw();
-        try { const exports = await H.catalog.readFiles(files); if (mine === token) S.add(exports, 'Buildings loader'); }
-        catch (err) { if (mine === token) { error = err.message; S.failed(error); } }
-        finally { if (mine === token) { loading = false; redraw(); } }
-      } }), el('button', { type: 'button', class: 'btn', id: 'buildings-history-clear', text: 'Clear loaded exports', disabled: !S.products.length && !loading, onclick: () => { token++; loading = false; error = ''; S.clear(); redraw(); } })),
-      el('p', { class: 'muted', id: 'buildings-loaded-meters', text: S.products.length ? 'Loaded meters: ' + entries().filter(e => e.products.length).map(e => e.id).join(', ') + ` · ${S.products.reduce((n, d) => n + d.source_exports.length, 0)} export(s)` : 'No phase measurement exports loaded.' }));
-    root.append(upload);
+    root.append(el('a', { class: 'btn', href: DC.sectionHref('historical'), text: 'Manage measurement exports' }));
     const dates = el('div', { class: 'buildings-date-range' });
     for (const [label, key, value] of [['Phase data from', 'from', S.from], ['Phase data to', 'to', S.to]]) dates.append(el('label', { class: 'filter' }, el('span', { text: label }), el('input', { type: 'date', id: 'buildings-history-' + key, value, disabled: !first,
       onchange: evt => { S.scope(key === 'from' ? evt.target.value : S.from, key === 'to' ? evt.target.value : S.to); redraw(); } })));
     root.append(dates, el('div', { class: 'buildings-control-actions' }, el('button', { type: 'button', class: 'btn', text: 'Full phase range', disabled: !first, onclick: () => {
       S.scope(H.localDay(first), H.localDay(last)); redraw();
-    } })),
-      el('p', { role: 'status', class: 'muted', id: 'buildings-history-notice', text: loading ? 'Loading DERCONNECT exports…' : S.notice }));
-    if (error) root.append(el('p', { role: 'alert', class: 'csv-status rejected', id: 'buildings-history-error', text: error }));
+    } })));
     model.fallback(root);
     return el('details', { class: 'disclosure', id: 'buildings-data-management' },
       el('summary', { text: 'Advanced data management' }), root);
@@ -119,30 +102,122 @@
       ['Solar & measurement availability', [missing('Solar generation context', 6, 'Unavailable — no verified PV association, weather or irradiance context is supplied.'), missing('Power quality', 6, 'Unavailable — these exports contain active power, not voltage or frequency.')], false],
     ]) grid.append(el('details', { class: 'disclosure span-12 analysis-group', open }, el('summary', { text: title }), el('div', { class: 'grid cols-12' }, cards)));
   }
-  function directory(root, list) {
-    const grid = el('div', { class: 'building-directory' });
-    const search = el('input', { type: 'search', id: 'buildings-meter-search', placeholder: 'Search meters…', 'aria-label': 'Search meters', value: searchText });
-    function draw() {
-      DC.clear(grid);
-      for (const entry of list.filter(e => e.name.toLowerCase().includes(search.value.trim().toLowerCase()))) {
-        const d = product(entry), summary = d && H.summarize(rowsFor(d));
-        const scope = model.full(entry.id);
-        const count = scope ? model.eventCount(scope) : null;
-        const card = DC.ui.buildingCard({
-          eyebrow: scope ? 'DERCONNECT METER' : d.measurement_kind === 'synthetic_fixture' ? 'SYNTHETIC PHASE FIXTURE' : 'PHASE MEASUREMENT METER',
-          name: entry.name, href: href(entry.id),
-          value: scope ? count : summary.mean === null ? '—' : fmt(summary.mean),
-          label: scope ? (scope.events.length === 1 ? 'candidate event' : 'candidate events') : 'mean observed phase power',
-          status: el('span', { class: 'ink2', text: scope ? 'Chronos-2 · Hourly total power' : 'Chronos-2 outputs unavailable' }),
-          measurement: scope ? (count === '—' ? 'Detection count unavailable' : '') : `Peak sample · ${fmt(summary.peak)} · ${d.channel}`,
-          completeness: d ? `${entry.products.length} loaded phase${entry.products.length === 1 ? '' : 's'} · ${DC.fmt.pct(summary.coverage, 1)} data coverage` : 'Phase measurements · Not loaded',
-          action: 'Open meter profile →',
-        });
-        card.dataset.realMeter = entry.id; grid.append(card);
+  let evidenceFilter = 'all', directorySort = 'meter';
+  const trendHours = 7 * 24;
+  function comparisonRows(list) {
+    const hour = DC.chronos2.HOUR;
+    const scopes = list.map(entry => model.full(entry.id));
+    const last = scopes.reduce((end, scope) => Math.max(end, scope?.rows.at(-1)?.time ?? -Infinity), -Infinity);
+    const start = last - (trendHours - 1) * hour;
+    let min = 0, max = 0;
+    const meters = list.map((entry, i) => {
+      const scope = scopes[i];
+      const hours = Array(trendHours).fill(null);
+      for (const row of scope?.rows || []) {
+        if (row.time < start || row.filled !== false || !Number.isFinite(row.actual)) continue;
+        hours[(row.time - start) / hour] = row.actual;
       }
-      if (!grid.children.length) grid.append(el('p', { class: 'empty', id: list.length ? 'buildings-history-search-empty' : 'buildings-history-empty', text: list.length ? 'No meters match your search.' : 'Meter profiles appear when model outputs or phase measurements are available.' }));
+      const values = hours.filter(Number.isFinite);
+      for (const power of values) { min = Math.min(min, power); max = Math.max(max, power); }
+      const mean = values.length ? values.reduce((sum, power) => sum + power, 0) / values.length : null;
+      const candidates = scope?.scoredHours && !scope.skipped.events ? scope.events.length : null;
+      const review = scope ? DC.realReview.progress(model.bundle.reviewIdentity, scope.events) : null;
+      return { entry, scope, hours, mean, samples: values.length, candidates, review };
+    });
+    return { meters, start, last, min, max };
+  }
+
+  function powerTrace(meter, min, max) {
+    if (!meter.samples) return el('span', { class: 'muted', text: 'No measured hours' });
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 176 32');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.classList.add('meter-trace');
+    const baseline = document.createElementNS(ns, 'line');
+    const y = value => 29 - 26 * (value - min) / (max - min || 1);
+    baseline.setAttribute('x1', '2'); baseline.setAttribute('x2', '174');
+    baseline.setAttribute('y1', y(0)); baseline.setAttribute('y2', y(0));
+    svg.append(baseline);
+    const path = document.createElementNS(ns, 'path');
+    let trace = '';
+    meter.hours.forEach((value, index) => {
+      if (value === null) return;
+      const x = (2 + 172 * index / (trendHours - 1)).toFixed(2);
+      const point = x + ',' + y(value).toFixed(2);
+      const begins = meter.hours[index - 1] == null;
+      trace += (begins ? 'M' : 'L') + point;
+      if (begins && meter.hours[index + 1] == null) trace += 'l0,0';
+    });
+    path.setAttribute('d', trace);
+    svg.append(path);
+    return svg;
+  }
+
+  function directory(root, list) {
+    const { meters, start, last, min, max } = comparisonRows(list);
+    const rows = el('tbody');
+    const table = el('table', { class: 'asset-table meter-directory', 'aria-label': 'DERCONNECT meter directory', 'aria-describedby': 'meter-directory-period' },
+      el('thead', {}, el('tr', {}, ['Meter', 'Measured hourly power', 'Mean power', 'Candidates', 'Reviewed here'].map(text => el('th', { text, scope: 'col' })))), rows);
+    const search = el('input', { type: 'search', id: 'buildings-meter-search', placeholder: 'Search meter ID or facility type', 'aria-label': 'Search meters', value: searchText });
+    const filter = el('select', { id: 'meter-evidence-filter', 'aria-label': 'Meter evidence availability' },
+      [['all', 'All evidence'], ['model', 'Model run'], ['phase', 'Loaded phases']].map(([value, text]) =>
+        el('option', { value, text, selected: value === evidenceFilter })));
+    const sort = el('select', { 'aria-label': 'Sort meters' },
+      [['meter', 'Sort by meter ID'], ['mean', 'Highest mean'], ['candidates', 'Most candidates']].map(([value, text]) =>
+        el('option', { value, text, selected: value === directorySort })));
+    function draw() {
+      DC.clear(rows);
+      const query = search.value.trim().toLowerCase();
+      const ordered = meters.slice().sort((a, b) => {
+        const key = sort.value;
+        if (key !== 'meter' && a[key] !== b[key]) {
+          if (a[key] === null) return 1;
+          if (b[key] === null) return -1;
+          return b[key] - a[key];
+        }
+        return a.entry.id.localeCompare(b.entry.id, 'en', { numeric: true });
+      });
+      for (const meter of ordered) {
+        const { entry, scope, mean, samples, candidates, review } = meter;
+        const d = product(entry);
+        const facility = d?.facility_type || '';
+        if (!(entry.id + ' ' + facility).toLowerCase().includes(query)) continue;
+        if ((filter.value === 'model' && !scope) || (filter.value === 'phase' && !d)) continue;
+        const summary = d && H.summarize(rowsFor(d));
+        const phase = !d ? 'No exports loaded' :
+          entry.products.length + ' loaded · ' + DC.fmt.pct(summary.coverage, 1) + ' coverage' +
+          (d.measurement_kind === 'synthetic_fixture' ? ' · Synthetic fixture' : '');
+        rows.append(el('tr', { 'data-real-meter': entry.id },
+          el('th', { scope: 'row' }, el('a', { href: href(entry.id), text: entry.id }),
+            facility ? el('span', { class: 'meter-row-context', text: facility }) : null,
+            d ? el('span', { class: 'meter-row-context', text: phase }) : null),
+          el('td', { class: 'meter-trend' }, powerTrace(meter, min, max),
+            samples ? el('span', { class: 'meter-row-context', text: samples + ' / ' + trendHours + ' measured hours' }) : null),
+          el('td', { class: 'num', 'data-meter-mean': mean, text: fmt(mean) }),
+          el('td', { class: 'num', 'data-meter-candidates': candidates, text: candidates === null ? '—' : DC.fmt.int(candidates) }),
+          el('td', { class: 'num', text: candidates && !review.unavailable ? review.reviewed + ' / ' + review.total : '—',
+            title: review?.unavailable ? 'Some saved review statuses are unavailable' : 'Saved as Reviewed in this browser' })));
+      }
+      if (!rows.children.length) rows.append(el('tr', {}, el('td', { colspan: 5, class: 'empty',
+        id: list.length ? 'buildings-history-search-empty' : 'buildings-history-empty',
+        text: list.length ? 'No meters match the search and evidence filter.' : 'Meter profiles appear when a model run or phase export is loaded.' })));
     }
-    search.addEventListener('input', () => { searchText = search.value; draw(); }); root.append(search, grid); draw();
+    search.addEventListener('input', () => { searchText = search.value; draw(); });
+    filter.addEventListener('change', () => { evidenceFilter = filter.value; draw(); });
+    sort.addEventListener('change', () => { directorySort = sort.value; draw(); });
+    const phaseCount = list.filter(entry => entry.products.length).length;
+    root.append(el('div', { class: 'asset-controls meter-directory-controls' }, search, filter, sort,
+      el('a', { class: 'btn', href: DC.sectionHref('historical'), text: 'Manage measurements' })),
+      el('div', { class: 'meter-comparison-period', id: 'meter-directory-period' },
+        el('strong', { text: 'Power comparison' }),
+        el('span', { text: Number.isFinite(last) ? H.stamp(start) + ' → ' + H.stamp(last) + ' · Shared ' +
+          DC.fmt.kw(min) + ' to ' + DC.fmt.kw(max) + ' scale' : 'Hourly model-run measurements are unavailable.' }),
+        el('span', { text: 'Measured A+B+C only. Gaps exclude missing or interpolated hours. Candidates and reviews cover the full detection run.' })),
+      el('p', { class: 'muted meter-scroll-note', text: 'Scroll the table for candidate and review counts.' }),
+      el('div', { class: 'table-wrap meter-directory-wrap', tabindex: '0', role: 'region', 'aria-label': 'Scrollable meter comparison' }, table),
+      el('p', { class: 'muted meter-directory-note', text: phaseCount + ' of ' + list.length + ' meters have loaded phase exports. Facility details appear where supplied. Review progress is local to this browser.' }));
+    draw();
     if (!S.products.length) return;
     const details = el('details', { class: 'disclosure', open: researchOpen }, el('summary', { text: 'Advanced building & sub-grid analysis' }), el('div'));
     details.addEventListener('toggle', () => { if (!details.isConnected) return; researchOpen = details.open; if (details.open && !details.lastChild.children.length) research(details.lastChild, list); });
@@ -153,6 +228,7 @@
     const provenance = model.append(root, entry.id);
     const d = product(entry);
     if (!d) {
+      root.append(el('p', { class: 'empty' }, 'No phase measurements loaded for this meter. ', el('a', { href: DC.sectionHref('historical'), text: 'Manage measurements' })));
       if (provenance) root.append(provenance);
       return;
     }
@@ -164,35 +240,43 @@
       el('p', { class: 'muted', id: 'buildings-history-available', text: `${d.meter_id} · ${d.channel} · kW · ${d.aggregation_minutes}-minute bins · America/Los_Angeles (PST/PDT). Facility classification: ${d.facility_type || 'unavailable'}. Building and sub-grid identity unavailable.` }));
     const demand = panel('Observed phase power', `${d.meter_id} · ${d.channel} · kW`, 'building-demand');
     demand.body.append(el('p', { class: 'demand-summary' }, 'Average observed power: ', el('span', { 'data-buildings-history-fact': 'Average observed power', text: fmt(summary.mean) }), ` · Peak observed sample: ${fmt(summary.peak)}.`));
-    const node = el('div', { class: 'chart', id: 'buildings-history-chart' }); demand.body.append(node, DC.ui.legend([{ kind: 'line', color: DC.css('--actual'), label: 'Actual' }])); phase.append(demand.card);
+    const node = el('div', { class: 'chart history-chart', id: 'buildings-history-chart' }); demand.body.append(node, DC.ui.legend([{ kind: 'line', color: DC.css('--actual'), label: 'Actual' }])); phase.append(demand.card);
     if (!rows.length) node.append(el('p', { class: 'empty', id: 'buildings-history-empty-range', text: 'No intervals match these campus dates. Check date order or choose Full phase range in Advanced data management.' }));
-    else requestAnimationFrame(() => { if (node.isConnected) powerChart(node, rows, d); });
+    else requestAnimationFrame(() => { if (node.isConnected) DC.sections.historical.chart(node, rows, false, d); });
     const history = panel('Historical comparison', 'Daily demand profile from observed power; clean-history comparison unavailable');
     dailyChart(history, d, rows); history.body.append(el('p', { class: 'card-foot', text: 'Sample-weighted mean by campus hour; repeated DST hours retain their support. Missing/rejected bins remain gaps. No clean-history baseline is inferred.' })); phase.append(history.card);
-    const meters = panel('Available meters', 'Loaded phases for this meter; no phase totals or building mapping inferred');
+    const meters = panel('Phase coverage', 'Loaded measurements for this meter');
     meters.body.append(DC.ui.segmented(entry.products.map(p => [p.channel, p.channel]), d.channel, channel => { S.select(entry.id + '/' + channel); redraw(); }, 'Measurement channel'));
     meters.body.append(el('p', { id: 'buildings-history-quality', text: `${summary.usable} usable / ${summary.unavailable} unavailable intervals · ${summary.valid}/${summary.expected} valid slots. ` + Object.entries(summary.reasons).map(([reason, n]) => `${reason}: ${n}`).join(' · ') }),
       el('p', { text: `${d.catalog.conflicting_bins} conflicting overlap bins withheld; identical bins count once. No energy calculation. Peak is the maximum sample in usable bins, not billing demand.` }),
       el('p', { text: 'Loaded ranges (end exclusive): ' + d.source_exports.map(s => `[${H.stamp(s.start_utc)}, ${H.stamp(s.end_utc)})`).join('; ') }));
-    if (S.products.filter(p => p.channel === d.channel).length > 1) meters.tools.append(el('button', { type: 'button', class: 'btn action-link', id: 'buildings-history-compare', text: 'Compare synchronized measurements', onclick: () => { DC.historyComparison.useSharedSelection('meters'); S.requestComparison(); DC.navigate('historical'); } }));
-    meters.body.append(el('a', { class: 'action-link', href: '#historical', text: 'Open Historical Monitoring →' }), el('details', { class: 'disclosure' }, el('summary', { text: 'Source and transformation provenance' }), el('pre', { class: 'technical-json', text: JSON.stringify(d.provenance, null, 2) })));
+    const compareMeters = S.products.filter(p => p.channel === d.channel).length > 1;
+    if (compareMeters || entry.products.length > 1) meters.tools.append(el('button', { type: 'button', class: 'btn action-link',
+      id: 'buildings-history-compare', text: 'Compare synchronized measurements', onclick: () => {
+        DC.historyComparison.useSharedSelection(compareMeters ? 'meters' : 'phases');
+        S.requestComparison(); DC.navigate('historical');
+      } }));
+    meters.body.append(el('a', { class: 'action-link', href: DC.sectionHref('historical'), text: 'Manage measurements' }), el('details', { class: 'disclosure' }, el('summary', { text: 'Source and transformation provenance' }), el('pre', { class: 'technical-json', text: JSON.stringify(d.provenance, null, 2) })));
     phase.append(meters.card);
     root.append(phase);
     if (provenance) root.append(provenance);
   }
   function render(root) {
+    model.start();
     const list = entries(), id = isRoute(DC.state.routeId) ? DC.state.routeId.slice(prefix.length) : null, entry = list.find(e => e.id === id);
     const scope = entry && model.full(entry.id);
     root.append(el('div', { class: 'section-head' },
-      el('div', { class: 'section-eyebrow', text: entry ? 'Meter profile' : 'Location analysis' }),
-      el('h2', { id: 'h-buildings', text: entry ? 'Meter ' + entry.name : 'DERCONNECT meters' }),
+      el('h2', { id: 'h-buildings', text: entry ? 'Meter ' + entry.name : 'Buildings & Meters' }),
       el('p', { text: scope ? 'DERCONNECT · Chronos-2 hourly total active power · ' + model.period(scope) : entry ?
-        'DERCONNECT · Historical phase power' : 'Explore historical power and review candidate events from the full detection period.' })));
+        'DERCONNECT · Historical phase power' : 'Compare recorded power across meters and open a profile for detailed evidence.' })));
     model.notice(root);
     // Initialize the shared phase dates before rendering phase cards and charts.
     const management = advanced();
-    if (entry) profile(root, entry); else directory(root, list);
+    if (entry) profile(root, entry);
+    else if (id) root.append(el('p', { class: 'empty', text: 'This meter has no available model run or loaded phase export.' }),
+      el('a', { href: '#buildings', text: 'Back to all meters' }));
+    else directory(root, list);
     root.append(management);
   }
-  DC.realBuildings = { render, controls, entries, isRoute };
+  DC.realBuildings = { render, entries, isRoute };
 })();

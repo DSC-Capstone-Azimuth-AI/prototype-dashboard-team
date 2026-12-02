@@ -2,7 +2,7 @@
   'use strict';
   const DC = window.DC, el = DC.el, R = DC.reports;
   const types = { snapshot: 'General snapshot', building: 'Building report', anomaly: 'Anomaly report' };
-  const s = { type: 'snapshot', building: 'all', meter: 'all', detector: DC.D.detectors[0].id, event: DC.D.events[0]?.id, preset: '1', ...R.preset(1), notes: false, labels: false, customNotes: '' };
+  const s = { type: 'snapshot', building: 'all', meter: 'all', detector: DC.D.detectors[0].id, event: DC.D.events[0]?.id, preset: 'latest-1', ...R.preset(1, true), notes: false, labels: false, customNotes: '' };
   const datesByType = {}, notesByType = {};
   let helpOpen = false, notice = '';
   const lastDate = () => R.iso(DC.META.n - 1).slice(0, 10);
@@ -69,7 +69,7 @@
   }
   function render(root, focusId) {
     DC.clear(root);
-    root.append(el('div', { class: 'section-head' }, el('h2', { id: 'h-export', text: 'Export Reports' }), el('p', { text: 'Build a scoped, searchable PDF. Selection is independent of dashboard filters. Uploaded CSVs are not included.' })), help());
+    root.append(el('div', { class: 'section-head' }, el('h2', { id: 'h-export', text: 'Export Reports' }), el('p', { text: 'Build a searchable PDF from the synthetic demonstration. Report filters apply independently of dashboard filters.' })), help());
     const controls = el('div', { class: 'report-controls' }); root.append(controls);
     function select(label, key, options) {
       const input = el('select', { id: 'report-' + key, onchange: e => { change(key, e.target.value); render(root, input.id); } }, options.map(([value, text]) => el('option', { value, text })));
@@ -82,8 +82,9 @@
     controls.querySelector('#report-detector').setAttribute('aria-describedby', 'report-detector-help');
     controls.querySelector('#report-detector').parentElement.append(detectorHint);
     if (s.type !== 'building') {
-      const options = [...(s.type === 'anomaly' ? [['all', 'All available dates']] : []), ['1', 'Today'], ['3', 'Last 3 days'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['custom', 'Custom range']];
-      if (s.preset.startsWith('latest-')) options.push([s.preset, `Latest ${s.preset.slice(7)} day(s) ending ${lastDate()}`]);
+      const options = [...(s.type === 'anomaly' ? [['all', 'All available dates']] : []),
+        ['latest-1', `Latest 1 day · ${lastDate()}`], ['1', 'Today'], ['3', 'Last 3 days'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['custom', 'Custom range']];
+      if (s.preset.startsWith('latest-') && s.preset !== 'latest-1') options.push([s.preset, `Latest ${s.preset.slice(7)} days ending ${lastDate()}`]);
       select('Date preset', 'preset', options);
     }
     if (s.type === 'building' || s.preset === 'custom') for (const [key, label] of [['from', 'From (inclusive)'], ['to', 'Through (inclusive)']]) {
@@ -101,8 +102,8 @@
       if (!events.length) controls.append(el('p', { id: 'report-no-events', role: 'status', text: `No anomalies match these filters: ${DC.detectorById[s.detector].label}, ${s.building === 'all' ? 'all buildings' : DC.buildingById[s.building].name}, ${s.meter === 'all' ? 'all meters' : meterLabel(DC.meterById[s.meter])}, ${s.from} through ${s.to}. Try broader building/meter/date filters or another detector. No matching detections does not prove normal operation.` }));
       for (const [key, label] of [['notes', 'Include saved operator notes'], ['labels', 'Include synthetic ground-truth research appendix']]) controls.append(el('label', {}, el('input', { type: 'checkbox', id: 'report-' + key, checked: s[key], onchange: e => { s[key] = e.target.checked; render(root, 'report-' + key); } }), el('span', { text: label })));
     }
-    root.append(el('p', { role: 'status', id: 'report-selection-notice', text: notice }), el('p', { class: 'muted', id: 'report-date-scope', text: `${s.preset.startsWith('latest-') ? 'Historical latest-data anchor: ' + lastDate() + '. ' : ''}Selected dates: ${s.from} through ${s.to} (inclusive). ${s.type === 'anomaly' ? 'Dates find overlapping events; the PDF covers the complete selected event.' : 'Summary coverage is clipped to available readings.'}` }));
-    if (s.preset !== 'all' && !s.preset.startsWith('latest-')) root.append(el('button', { class: 'btn', type: 'button', text: 'Use latest available data', onclick: () => { s.preset = 'latest-' + (s.preset === 'custom' ? 7 : s.preset); applyPreset(); notice = `Using historical data ending ${lastDate()}. No new data was fetched.`; render(root, 'report-download'); } }));
+    root.append(el('p', { role: 'status', id: 'report-selection-notice', text: notice }), el('p', { class: 'muted', id: 'report-date-scope', text: `${s.preset.startsWith('latest-') ? 'Latest synthetic data: ' + lastDate() + '. ' : ''}Selected dates: ${s.from} through ${s.to} (inclusive). ${s.type === 'anomaly' ? 'Dates find overlapping events; the PDF covers the complete selected event.' : 'Summary coverage is clipped to available readings.'}` }));
+    if (s.preset !== 'all' && !s.preset.startsWith('latest-')) root.append(el('button', { class: 'btn', type: 'button', text: 'Use latest available data', onclick: () => { s.preset = 'latest-' + (s.preset === 'custom' ? 7 : s.preset); applyPreset(); notice = `Using the loaded synthetic data ending ${lastDate()}.`; render(root, 'report-download'); } }));
     const notePreview = el('section', { id: 'report-custom-notes-preview', hidden: !s.customNotes.trim() }, el('h3', { text: 'Custom report notes — user supplied, not verified evidence' }));
     const noteText = el('p', { class: 'report-note-text', text: s.customNotes.trim() }); notePreview.append(noteText);
     const counter = el('span', { id: 'report-notes-count', text: `${s.customNotes.length}/5000 characters` });
