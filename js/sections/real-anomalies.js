@@ -53,7 +53,7 @@
         title: text === 'Power difference at score peak (kW)' ? DC.chronosBuildings.usageHelp : null })))),
       el('tbody', {}, events.map(event => DC.ui.eventRow(event.id, event.id === S.state.selected, () => S.open(event),
         el('td', {}, eventLink(event), el('div', { class: 'muted', text: event.meter })),
-        el('td', {}, el('time', { datetime: new Date(event.start).toISOString(), text: H.stamp(event.start) }), DC.calendar.tag(event)),
+        el('td', {}, el('time', { datetime: new Date(event.start).toISOString(), text: H.stamp(event.start) }), DC.calendar.tag(event), DC.weather.tag(event)),
         el('td', { text: event.duration + ' h' }), el('td', { text: DC.chronosBuildings.usageLabel(event) }),
         el('td', {}, el('button', { type: 'button', class: 'btn', text: 'Inspect', 'data-event-id': event.id,
           'aria-label': 'Inspect ' + event.id, onclick: () => S.open(event) })))))));
@@ -75,7 +75,7 @@
     };
     const byOrder = { newest, oldest: (a, b) => a.start - b.start, duration: (a, b) => b.duration - a.duration,
       deviation: byDeviation, review: byReview };
-    return DC.calendar.filterEvents(DC.realReview.filterEvents(events, statusFor)).slice()
+    return DC.weather.filterEvents(DC.calendar.filterEvents(DC.realReview.filterEvents(events, statusFor))).slice()
       .sort((a, b) => byOrder[eventLogView.order](a, b) || newest(a, b));
   }
   function eventList(root, scope, id, limited = false) {
@@ -91,9 +91,11 @@
       } }, queueOrders.map(([value, text]) => el('option', { value, text, selected: value === eventLogView.order })));
       const controls = el('div', { class: 'candidate-queue-controls' }, review.control,
         DC.calendar.filterControl('real-investigate-calendar-filter', () => { eventLogView.logTop = 0; redraw(); }),
+        DC.weather.filterControl('real-investigate-weather-filter', () => { eventLogView.logTop = 0; redraw(); }),
         el('label', { class: 'filter', for: sort.id }, el('span', { text: 'Sort by' }), sort));
       c.body.append(controls, el('p', { class: 'muted queue-summary', id: 'real-investigate-count', text: events.length + ' of ' + scope.events.length + ' candidates match review status' +
-        (DC.calendar.state.filter !== 'all' ? ' and calendar filter (' + DC.calendar.state.filter.replace('calendar', 'holidays & breaks').replace('regular', 'excluding holidays & breaks') + ').' : '.') }));
+        (DC.calendar.state.filter !== 'all' ? ' and calendar filter (' + DC.calendar.state.filter.replace('calendar', 'holidays & breaks').replace('regular', 'excluding holidays & breaks') + ')' : '') +
+        (DC.weather.state.filter !== 'all' ? ' and weather filter (' + DC.weather.filterLabel() + ')' : '') + '.' }));
       if (review.statuses.size && [...review.statuses.values()].includes(null)) c.body.append(review.note);
     }
     c.body.append(el('p', { class: 'muted queue-summary', id: limited ? 'real-overview-usage-help' : 'real-event-usage-help',
@@ -103,7 +105,7 @@
     if (review && events.length) c.body.append(el('p', { class: 'muted queue-summary queue-scroll-note', text: 'Scroll the table for power difference and review status.' }));
     if (events.length) c.body.append(limited ? table(events.slice(0, 5), id + '-table') :
       DC.chronosBuildings.eventTable(events, S.event(S.state.selected), eventLogView, { compact: true, id: id + '-table', statuses: review.statuses, deviationMax }));
-    else c.body.append(el('p', { class: 'empty', text: limited ? 'No grouped candidate events match these meter and campus dates.' : 'No grouped candidate events match these meters, campus dates, review status and calendar filter.' }));
+    else c.body.append(el('p', { class: 'empty', text: limited ? 'No grouped candidate events match these meter and campus dates.' : 'No grouped candidate events match these meters, campus dates, review status, calendar and weather filters.' }));
     if (scope.skippedEvents) c.body.append(el('p', { class: 'note-box', text: scope.skippedEvents + ' exported intervals lack usable UTC bounds or matching detection hours; only matched events are shown.' }));
     if (scope.unscoredHours && !limited) c.body.append(el('p', { class: 'muted', text: scope.unscoredHours + ' detection hours have incomplete scores, thresholds or flags.' }));
     if (limited) c.tools.append(el('a', { class: 'btn', href: '#investigate', text: 'Review all candidate events →' }));
@@ -166,7 +168,8 @@
       cell('meters', 'Meters in scope', meters + ' / ' + scope.meters.length, 'With detection records / selected'),
       cell('coverage', 'Detection span', coverage, DC.fmt.int(scope.scoredHours) + ' scored meter-hours · campus dates'),
       cell('candidates', 'Candidate events', el('a', { href: '#investigate', text: metrics.count === null ? 'Unavailable' : DC.fmt.int(metrics.count) }),
-        matches === null ? 'Academic calendar unavailable' : matches + ' overlap a holiday or no-class day'),
+        (matches === null ? 'Academic calendar unavailable' : matches + ' overlap a holiday or no-class day') +
+          (DC.weather.available ? ' · ' + scope.events.filter(DC.weather.drastic).length + ' overlap unusual weather' : '')),
       cell('review', 'Reviewed here', review.total === 0 ? '—' : review.unavailable === review.total ? 'Unavailable' :
         review.reviewed + ' / ' + (review.total - review.unavailable), review.unavailable ? review.unavailable + ' unreadable statuses' : 'Saved as Reviewed · this browser'));
   }
@@ -207,7 +210,8 @@
     quality.append(kpis);
     const grid = el('div', { class: 'grid cols-12' }); root.append(grid);
     eventList(grid, scope, 'real-overview-queue', true);
-    quality.append(DC.calendar.overviewNote(scope.events, () => { DC.calendar.setFilter('calendar'); DC.navigate('investigate'); }));
+    quality.append(DC.calendar.overviewNote(scope.events, () => { DC.calendar.setFilter('calendar'); DC.navigate('investigate'); }),
+      DC.weather.overviewNote(scope.events, () => { DC.weather.setFilter('drastic'); DC.navigate('investigate'); }));
     const comparisonPanel = el('details', { class: 'disclosure span-12', id: 'overview-model-comparison' }, el('summary', { text: 'Compare model-run meters' }));
     grid.append(comparisonPanel);
     const c = DC.ui.card('Actual vs. expected total active power',
@@ -302,7 +306,7 @@
       deviation),
       ...(facts.reason ? [el('p', { class: 'note-box', text: facts.reason })] : []),
       el('p', { class: 'muted', text: 'Classification, severity and diagnosis are unavailable. The highlighted interval is model evidence for operator review.' }));
-    context.append(DC.calendar.context(event), detectionDetails(event));
+    context.append(DC.calendar.context(event), DC.weather.context(event), detectionDetails(event));
     const ordered = orderedQueue(S.scope().events, candidate => DC.realReview.savedStatus(S.bundle.reviewIdentity, candidate));
     const index = ordered.findIndex(candidate => candidate.id === id);
     const actions = el('div', { class: 'chronos-event-actions' });

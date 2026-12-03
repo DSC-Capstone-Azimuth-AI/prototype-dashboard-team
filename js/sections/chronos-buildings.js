@@ -119,6 +119,8 @@
       details.push(...candidateRow);
       const calendarRow = DC.calendar.tooltipRow(row.day);
       if (calendarRow) details.push(calendarRow);
+      const weatherRow = DC.weather.tooltipRow(row.time);
+      if (weatherRow) details.push(weatherRow);
       const observation = row.filled ? 'Interpolated observation' : row.actual === null ? 'Observation unavailable' : row.filled === null ? 'Interpolation status unavailable' : 'Measured observation';
       const period = detection ? 'Detection' : row.period === 'calibration' ? 'Assumed-normal calibration' : 'Detector output unavailable';
       return { title, rows: details, note: period + ' · ' + observation,
@@ -284,7 +286,7 @@
     interpretation && el('p', { class: 'ink2', text: interpretation }),
     el('dl', { class: 'chronos-facts' }, fact('Event ID', ev.id), fact('End (exclusive)', H.stamp(ev.end)), fact('Direction (exported)', direction[ev.direction])),
     el('p', { class: 'muted', text: 'Facilities verification is needed to interpret this candidate event.' }));
-    node.append(DC.calendar.context(ev), DC.realAnomalies.detectionDetails(ev));
+    node.append(DC.calendar.context(ev), DC.weather.context(ev), DC.realAnomalies.detectionDetails(ev));
     const rows = all.context(ev);
     if (rows.length) {
       node.append(el('p', { class: 'ink2', text: 'Hourly context · up to 24 hours on either side · kW' }));
@@ -304,7 +306,7 @@
       const time = el('time', { datetime: new Date(event.start).toISOString(), title: H.stamp(event.start), text: H.axisStamp(event.start).join(' · ') });
       const difference = usageDifference(event);
       const cells = [...(compact ? [el('td', { class: 'queue-meter', text: event.meter })] : []),
-        el('td', {}, DC.realAnomalies.eventLink(event, time), DC.calendar.tag(event)),
+        el('td', {}, DC.realAnomalies.eventLink(event, time), DC.calendar.tag(event), DC.weather.tag(event)),
         el('td', { class: compact ? 'num' : '', text: event.duration + ' h' }),
         el('td', { class: compact ? 'num' : '', 'data-score-peak-delta': difference, title: usageText(difference) },
           compact ? deviationCell(difference, options.deviationMax) : usageText(difference)),
@@ -348,8 +350,9 @@
         return Math.abs(right) - Math.abs(left);
       } };
     const review = DC.realReview.tableView(S.bundle.reviewIdentity, scope.events, 'chronos-review-filter', () => { view.logTop = 0; redraw(); });
-    const events = DC.calendar.filterEvents(review.events).slice().sort(order[view.order]);
-    c.tools.append(review.control, DC.calendar.filterControl('chronos-calendar-filter', () => { view.logTop = 0; redraw(); }));
+    const events = DC.weather.filterEvents(DC.calendar.filterEvents(review.events)).slice().sort(order[view.order]);
+    c.tools.append(review.control, DC.calendar.filterControl('chronos-calendar-filter', () => { view.logTop = 0; redraw(); }),
+      DC.weather.filterControl('chronos-weather-filter', () => { view.logTop = 0; redraw(); }));
     c.tools.append(el('select', { class: 'mini-select', id: 'chronos-event-sort', 'aria-label': 'Sort candidate events',
       onchange: event => { view.order = event.target.value; view.logTop = 0; redraw(); } },
     [['date', 'Oldest first'], ['newest', 'Newest first'], ['duration', 'Longest duration'], ['score', 'Largest usage difference']].map(([value, text]) =>
@@ -363,11 +366,12 @@
       el('p', { class: 'ink2', id: 'chronos-event-count', text: scope.scoredHours ?
         events.length + ' of ' + scope.events.length + ' candidate events match review status' +
           (DC.calendar.state.filter !== 'all' ? ' and calendar filter' : '') +
+          (DC.weather.state.filter !== 'all' ? ' and weather filter' : '') +
           (scope.skipped.events ? ' matched · total unavailable' : ' · ' + DC.fmt.int(scope.scoredHours) + ' scored detection hours') :
         'No scored detection hours in this range.' })));
     c.body.append(review.note, el('p', { class: 'muted', text: usageHelp }));
     if (events.length) c.body.append(eventTable(events, selected, view, { statuses: review.statuses }));
-    else c.body.append(el('p', { class: 'empty', text: 'No candidate events match the selected dates, review status and calendar filter.' }));
+    else c.body.append(el('p', { class: 'empty', text: 'No candidate events match the selected dates, review status, calendar and weather filters.' }));
     return c.card;
   }
 

@@ -741,3 +741,41 @@ possible explanation, never as a confirmed cause, and it does not change detecti
 The synthetic demo (August–November 2026) is unchanged and has no calendar entries.
 
 Checks: `node tests/calendar.cjs` (unit tests, including the committed Chronos-2 export).
+
+
+## Weather context for real DERCONNECT events (December 3, 2026)
+
+The Chronos-2 forecasts do not use weather, so weather-driven changes in load can be flagged as
+candidate events. Real-data views now show weather context from Open-Meteo for each candidate
+event, phrased as a possible explanation for review, never as a confirmed cause. Detections,
+scores and review status are unchanged.
+
+- **Data:** `data/weather/open-meteo-ucsd.js` (`window.DERCONNECT_WEATHER`) holds hourly
+  temperature, apparent temperature, humidity, precipitation, weather code, cloud cover, wind and
+  gusts for the UCSD campus (Open-Meteo grid point near 32.86 N, 117.21 W), December 1, 2025 –
+  June 1, 2026 (UTC). Regenerate it with `python3 tools/fetch_weather.py --force` (standard
+  library only; use `--start/--end` for other periods). Weather data by
+  [Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://open-meteo.com/en/license); it
+  is gridded model/reanalysis data, not an on-campus station.
+- **Module:** `js/weather.js` (`DC.weather`) validates the file and flags unusual weather over each
+  event plus the 3 hours before it (buildings can respond with a lag):
+  - **Unusual heat / cold:** temperature at least 6 °C above / below the mean of the same UTC hour
+    on the previous 14 days (at least 7 available), or ≥ 30 °C / ≤ 3 °C. With the committed data,
+    ±6 °C is roughly the hottest 2% and coldest 0.3% of hours.
+  - **Heavy rain** ≥ 7.6 mm in an hour; **strong wind**: sustained ≥ 50 km/h or gusts ≥ 74 km/h;
+    **thunderstorm**: WMO weather codes 95–99. A **rainy day** (≥ 12.7 mm on the campus day) is
+    shown as context but does not count as unusual weather.
+- **Explanations depend on direction:** above-expected use during unusual heat or cold is a
+  **possible explanation (unverified)** (cooling or heating load); below-expected use during
+  unusual heat or cold is flagged as **not explained** by temperature; storms are context
+  (possible outages, power-quality or occupancy effects); otherwise the event says the weather does
+  not appear to explain it.
+- **Where it appears:** event tags (*Weather · Unusual heat*), a **Weather** filter in the event
+  lists, a *Weather context* box with a temperature-vs-norm chart on event pages, weather in chart
+  hover details, and an Overview note (in *Analyzed coverage & data quality*) with a shortcut.
+- **Result with the committed data:** 4 of 106 candidate events overlap unusual weather (all heat:
+  March 8 and March 13); for 2 above-expected events (E3020, E3510 on March 8) heat is a possible
+  explanation, and 2 below-expected events on March 13 are not explained by temperature. Spring
+  2026 weather at UCSD was otherwise mild, so weather explains few of the current candidates.
+
+Checks: `node tests/weather.cjs` (synthetic fixture plus the committed weather file and Chronos-2 export).

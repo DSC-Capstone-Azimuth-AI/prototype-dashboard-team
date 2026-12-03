@@ -729,6 +729,22 @@ td > .calendar-tag { display: flex; width: max-content; }
 .calendar-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; }
 .calendar-toggle { margin-left: 12px; }
 
+/* Weather context (real DERCONNECT views, Open-Meteo) */
+.weather-tag {
+  display: flex; width: max-content; align-items: center; margin-top: 3px; padding: 1px 7px; border-radius: 999px;
+  font-size: 11px; line-height: 1.5; color: var(--ink); background: var(--surface-2); border: 1px dashed var(--border-strong);
+  white-space: nowrap;
+}
+.weather-context {
+  margin: 12px 0; padding: 10px 12px; border: 1px solid var(--axis); border-radius: 8px; background: var(--surface-2); font-size: 13px;
+}
+.weather-context h4 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.weather-context p { margin: 4px 0 0; }
+.weather-context.weather-possible { border-color: var(--ink-2); }
+.weather-context.weather-contrary { border-color: var(--sev-high); }
+.weather-context .weather-chart { margin-top: 8px; }
+.weather-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; }
+
 /* Operator workspace: fixed navigation, one working canvas and compact scope. */
 :root[data-theme="light"] {
   color-scheme: light;
