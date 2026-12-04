@@ -8349,3 +8349,20 @@ Leave the repository ready for final human approval.
 ```
 
 Human contribution: previously approved the major architecture, shared design, and analytical refinements. AI contribution: executed the comprehensive applicable regression matrix and rendered checks, ran separate Impeccable assessments, resolved a keyboard defect and test timing issues, and prepared the review records and proposed staging commands. The explicit staging paths exclude local tools, extra captures, and private data. See DEVELOPMENT_LOG.md and docs/DERCONNECT_HANDOFF.md for validation, limits and scope. Associated commit: none.
+
+
+## 2026-12-03 — Weather context for real DERCONNECT events (Open-Meteo)
+
+Human: requesting team member. AI: Claude (Anthropic). Branch `feature/weather-context` (local commit only, not pushed). Human review pending.
+
+Verbatim user prompt:
+
+```text
+ok i want to implement a feature where events labeled as potenital anomalies, are also labeled as potentially being a result of drastic weather; here is this weather api that can be used: https://open-meteo.com/
+```
+
+AI contribution: wrote `tools/fetch_weather.py`, the `DC.weather` module with documented thresholds and direction-dependent explanations, UI integration (tags, filter, event context box and chart, hover rows, Overview note), styles, unit tests and README section; checked thresholds against the downloaded data; ran unit, existing and browser checks; committed locally. Human contributions: feature request, running the weather download, Git-access approval and review.
+
+Files changed: `tools/fetch_weather.py`, `data/weather/open-meteo-ucsd.js`, `js/weather.js`, `tests/weather.cjs` (new); `js/sections/chronos-buildings.js`, `js/sections/real-anomalies.js`, `css/styles.css`, `index.html`, `README.md`, `DEVELOPMENT_LOG.md`, `AI_USE.md`.
+
+Limitations: weather context is unverified explanatory evidence from gridded weather data, not a label or confirmed cause. No private measurements or personal paths are recorded here.
