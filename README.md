@@ -8,6 +8,12 @@ in Research & demo.
 Plain HTML, CSS and JavaScript. No build step, no frameworks, no CDN: the charts are
 hand-written SVG, so the page works offline and on GitHub Pages.
 
+## Live Dashboard
+
+Explore the interactive dashboard directly through GitHub Pages without any local setup.
+
+[**Launch DERCONNECT Dashboard**](https://dsc-capstone-azimuth-ai.github.io/prototype-dashboard-team/)
+
 ## Run it
 
 ```bash
